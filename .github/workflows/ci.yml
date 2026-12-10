@@ -21,6 +21,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Check entry-point failure outcomes on lines this pull request adds
+        uses: ./.github/actions/outcome-check
       - name: Public-tree denylist
         uses: braininavatgroup/portfolio/.github/actions/public-tree-check@587f84391e665ceaf869d20c925e542d49ae5ef7
         with:
