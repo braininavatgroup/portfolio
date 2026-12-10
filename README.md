@@ -25,10 +25,12 @@ npm run dev
 The development server prints its local URL, normally `http://localhost:3000`.
 Conductor and manually created Git worktrees use the same idempotent bootstrap
 script. It runs `npm ci` when the lockfile or Node version changes, then records
-that dependency state inside the worktree. Conductor setup also activates the
-versioned `post-checkout` hook, so later `git worktree add` operations bootstrap
-their own dependencies automatically. Workspaces can run concurrently because
-Wrangler and Miniflare keep their state inside each worktree.
+that dependency state inside the worktree. Conductor setup uses
+`PORTFOLIO_BOOTSTRAP_CONFIGURE_HOOKS=0` so workspace preparation does not change
+the shared repository hooks configuration. An already configured `post-checkout`
+hook continues to bootstrap new worktrees. Workspaces can run concurrently because
+Wrangler and Miniflare keep their state inside each worktree. See
+[Conductor settings and actions](.conductor/README.md) for the app configuration.
 
 ### Maintainer credential setup
 
