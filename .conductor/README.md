@@ -7,7 +7,10 @@ Merging this file does not update app settings.
 
 ## Scripts
 
-- Setup: `bash scripts/bootstrap-worktree.sh`.
+- Setup: `PORTFOLIO_BOOTSTRAP_CONFIGURE_HOOKS=0 bash scripts/bootstrap-worktree.sh`.
+  The prefix keeps setup from changing the shared hooks configuration
+  (`core.hooksPath`); the `.githooks/post-checkout` hook still bootstraps new
+  worktrees.
 - Archive: `/bin/bash "$HOME/.local/share/chezmoi/tools/conductor-archive.sh" || true`
   (BIV-2198).
 - Run mode: none.
