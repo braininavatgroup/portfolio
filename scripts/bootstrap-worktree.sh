@@ -21,8 +21,15 @@ node_version="$(node --version)"
 lock_hash="$(git hash-object "$lockfile")"
 fingerprint="$lock_hash $node_version"
 
+# CI installs the browser at the version in .playwright-version; so does this,
+# because two tests drive it and fail when it is missing. Idempotent.
+install_browser() {
+  npx --yes "playwright@$(<.playwright-version)" install chromium
+}
+
 if [[ -x node_modules/.bin/vinext && -f "$marker" ]] &&
   [[ "$(<"$marker")" == "$fingerprint" ]]; then
+  install_browser
   printf 'Workspace dependencies are current.\n'
   exit 0
 fi
@@ -30,4 +37,5 @@ fi
 printf 'Installing workspace dependencies with npm ci…\n'
 npm ci
 printf '%s\n' "$fingerprint" > "$marker"
+install_browser
 printf 'Workspace dependencies are ready.\n'

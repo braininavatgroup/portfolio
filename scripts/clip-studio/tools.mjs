@@ -9,7 +9,7 @@
  */
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 /** Runs a command and resolves true when it exits cleanly. */
@@ -29,6 +29,25 @@ export const ffmpegAdvice =
   "ffmpeg is not on this machine, and the studio needs it to write a video. " +
   "Install it with `brew install ffmpeg`, then run this again.";
 
+/** The Playwright version CI installs and bootstrap-worktree.sh installs; one file both read. */
+export function pinnedPlaywrightVersion(
+  file = new URL("../../.playwright-version", import.meta.url),
+) {
+  try {
+    return readFileSync(file, "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function moduleVersion(module) {
+  try {
+    return JSON.parse(readFileSync(path.join(module, "package.json"), "utf8")).version;
+  } catch {
+    return null;
+  }
+}
+
 /** Copies npx has already unpacked, newest first. Often the only ones with browsers. */
 export function npxPlaywrightModules(home = process.env.HOME ?? "") {
   const root = path.join(home, ".npm/_npx");
@@ -44,15 +63,22 @@ export function npxPlaywrightModules(home = process.env.HOME ?? "") {
 
 /**
  * Playwright, from wherever this machine has one: an explicit module, a
- * project-local install, the global one, or a copy npx unpacked.
+ * project-local install, the copy npx unpacked at the pinned version (the one
+ * whose browser the setup installs, which a stale global copy must not shadow),
+ * the global one, or any other copy npx unpacked.
  */
-export function loadPlaywright(require = createRequire(import.meta.url)) {
+export function loadPlaywright(
+  require = createRequire(import.meta.url),
+  pinned = pinnedPlaywrightVersion(),
+) {
   const home = process.env.HOME ?? "",
+    npx = npxPlaywrightModules(home),
     candidates = [
       process.env.PLAYWRIGHT_MODULE,
       "playwright",
+      ...npx.filter((module) => pinned && moduleVersion(module) === pinned),
       path.join(home, ".npm-global/lib/node_modules/playwright"),
-      ...npxPlaywrightModules(home),
+      ...npx,
     ].filter(Boolean);
   for (const candidate of candidates) {
     try {

@@ -23,6 +23,9 @@ npm run dev
 ```
 
 The development server prints its local URL, normally `http://localhost:3000`.
+
+The Conductor Preview button runs `npm run preview -- <port>` (or set `PORT`): the page on 127.0.0.1 at that port, needing no key, also answering on `.ts.net` hosts; `tests/preview.test.mjs` runs it in `npm test`.
+
 Conductor and manually created Git worktrees use the same idempotent bootstrap
 script. It runs `npm ci` when the lockfile or Node version changes, then records
 that dependency state inside the worktree. Conductor setup uses

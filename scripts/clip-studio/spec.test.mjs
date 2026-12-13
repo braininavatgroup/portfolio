@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { readFile as read } from "node:fs/promises";
@@ -457,7 +459,7 @@ test("the server lists specs, serves them, and refuses paths that escape", async
 });
 
 test("a missing tool is named rather than failing part-way", async () => {
-  const { assertRenderTools, cachedBrowser, ffmpegAdvice, hasFfmpeg, loadPlaywright, playwrightAdvice } =
+  const { assertRenderTools, cachedBrowser, ffmpegAdvice, hasFfmpeg, loadPlaywright, pinnedPlaywrightVersion, playwrightAdvice } =
     await import("./tools.mjs");
 
   // What a machine happens to have is not the assertion; what it is told is.
@@ -493,6 +495,37 @@ test("a missing tool is named rather than failing part-way", async () => {
       }),
     /clip:setup/,
   );
+
+  // The pinned version is the one file CI and bootstrap-worktree.sh read, and
+  // a copy at that version outranks a stale global one.
+  assert.match(pinnedPlaywrightVersion(), /^\d+\.\d+\.\d+$/);
+  assert.equal(pinnedPlaywrightVersion("/nowhere/.playwright-version"), null);
+  const home = mkdtempSync(path.join(os.tmpdir(), "portfolio-playwright-")),
+    previousHome = process.env.HOME,
+    npxModule = path.join(home, ".npm/_npx/a/node_modules/playwright"),
+    staleModule = path.join(home, ".npm/_npx/b/node_modules/playwright");
+  for (const [directory, version] of [[npxModule, "9.9.9"], [staleModule, "1.0.0"]]) {
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(path.join(directory, "package.json"), JSON.stringify({ version }));
+  }
+  process.env.HOME = home;
+  try {
+    const tried = [];
+    assert.throws(
+      () =>
+        loadPlaywright((candidate) => {
+          tried.push(candidate);
+          throw new Error("Cannot find module");
+        }, "9.9.9"),
+      /clip:setup/,
+    );
+    const global = path.join(home, ".npm-global/lib/node_modules/playwright");
+    assert.ok(tried.indexOf(npxModule) < tried.indexOf(global), "the pinned copy outranks the global one");
+    assert.ok(tried.indexOf(global) < tried.indexOf(staleModule), "other copies stay last");
+  } finally {
+    process.env.HOME = previousHome;
+    rmSync(home, { recursive: true, force: true });
+  }
 
   // The cached-browser fallback answers with a path or nothing, never a throw.
   assert.equal(cachedBrowser("/nowhere-on-this-machine"), null);
