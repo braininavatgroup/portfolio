@@ -29,6 +29,6 @@ There is one button, Preview. It serves the site on the workspace's assigned
 
 `npm run preview -- <port>` (`scripts/portfolio-preview.mjs`, BIV-2219) is the
 server command; `tests/preview.test.mjs` covers it. The bootstrap script reuses
-dependencies when its lockfile and Node version match. A preview needs the
-existing development API keys; opening one is not a request to send a chat
+dependencies when its lockfile and Node version match. The preview needs no
+credentials (a placeholder API key stands in); opening one sends no chat
 message.
