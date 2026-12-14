@@ -100,6 +100,7 @@ const store = recordStore({
     try {
       return await readFile(join(toPath(directory), name), "utf8");
     } catch (error) {
+      // allow-default: only ENOENT: an absent file is an absent record; every other read error propagates
       if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return null;
       throw error;
     }
@@ -109,6 +110,7 @@ const store = recordStore({
     try {
       return await readdir(toPath(directory));
     } catch (error) {
+      // allow-default: only ENOENT: a directory not created yet holds no records; every other read error propagates
       if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return [];
       throw error;
     }

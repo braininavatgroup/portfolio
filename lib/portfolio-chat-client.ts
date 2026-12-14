@@ -32,6 +32,7 @@ export async function openPortfolioChatSession(
     void response.body?.cancel().catch(() => {});
     return response.ok;
   } catch {
+    // allow-default: a failed session request means no session yet; the chat caller rethrows the 403 and the page caller retries on the next question
     return false;
   }
 }

@@ -284,6 +284,13 @@ describe("summarizeClarity", () => {
     expect(traffic.humanSessions).toBe(0);
   });
 
+  it("refuses to read a missing project total as zero sessions", () => {
+    // A payload that is not the documented array folds to no metrics at all.
+    expect(() => clarityTraffic(summarizeClarity([{ error: "nope" }]))).toThrow(/totalSessionCount/);
+    expect(() => clarityTraffic({ Traffic: [{ totalSessionCount: 5 }] })).toThrow(/totalBotSessionCount/);
+    expect(clarityTraffic({ Traffic: [{ totalSessionCount: "0", totalBotSessionCount: "0" }] }).sessions).toBe(0);
+  });
+
   it("counts a frustration metric by its own occurrences, not by total sessions", () => {
     expect(clarityFrustration(summarizeClarity(payloads))).toEqual([
       { label: "Rage clicks", value: 4, sessionShare: 0.0066 },

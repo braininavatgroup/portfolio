@@ -18,6 +18,7 @@ export class AssignmentResponseError extends AssignmentRequestError {}
 export async function resolveAssignmentToken({ env = {}, readKeychain } = {}) {
   if (env[ASSIGNMENTS_TOKEN_ENV]?.trim()) return env[ASSIGNMENTS_TOKEN_ENV].trim();
   try { return (await readKeychain?.('biv-portfolio-insights', 'assignment-read-token'))?.trim() || null; }
+  // allow-default: a Keychain read that fails leaves no token; both callers (insights core and live.mjs) reject a null token with provisioning advice
   catch { return null; }
 }
 

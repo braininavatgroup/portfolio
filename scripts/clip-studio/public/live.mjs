@@ -35,6 +35,7 @@ function readSettings() {
   try {
     return JSON.parse(localStorage.getItem(settingsKey) ?? "{}");
   } catch {
+    // allow-default: missing or corrupt saved play settings start the panel at its defaults
     return {};
   }
 }
@@ -357,6 +358,7 @@ export function createLiveMode({ studio, canvas, elements, records, onStatus }) 
       headers: { "content-type": "video/webm" },
       body: blob,
     });
+    // allow-default: a non-JSON error reply still reports failure through the fallback message below; the server's 200 reply is always JSON
     const body = await response.json().catch(() => ({}));
     if (!response.ok) return status(body.error ?? "The take could not be saved", "bad");
     status(`Saved ${body.file}`, "good");

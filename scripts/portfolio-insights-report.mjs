@@ -79,10 +79,12 @@ export function windowForDays(days, now = new Date()) {
 }
 
 function rumCount(group) {
+  // allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends
   return Number(group?.count ?? 0);
 }
 
 function rumVisits(group) {
+  // allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends
   return Number(group?.sum?.visits ?? 0);
 }
 
@@ -204,6 +206,7 @@ export function deriveBelievable(
 export function summarizePerformance(group) {
   const quantiles = group?.quantiles ?? {};
   return {
+    // allow-default: no performance group means the RUM dataset returned no rows for the window, so zero samples is the true answer (tested)
     samples: Number(group?.count ?? 0),
     firstContentfulPaint: {
       p50: microsecondsToMilliseconds(quantiles.firstContentfulPaintP50),
@@ -279,13 +282,27 @@ function dimensionRows(metrics, metricName, dimension) {
   return (metrics[metricName] ?? []).filter((row) => row && dimension in row);
 }
 
+/**
+ * Session counts from the project-wide Traffic row. A missing row or session
+ * count is a failed read, not zero visitors: it throws, so the run shows
+ * Clarity as stale or unavailable instead of reporting 0 sessions.
+ */
 export function clarityTraffic(metrics = {}) {
   const total = totalRow(metrics, "Traffic") ?? {};
-  const sessions = Number(total.totalSessionCount ?? 0);
-  const botSessions = Number(total.totalBotSessionCount ?? 0);
+  const count = (name) => {
+    const raw = total[name];
+    const value = raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw);
+    if (!Number.isFinite(value)) {
+      throw new Error(`Clarity returned no project-wide Traffic ${name}, so its session counts are unknown.`);
+    }
+    return value;
+  };
+  const sessions = count("totalSessionCount");
+  const botSessions = count("totalBotSessionCount");
   return {
     sessions,
     botSessions,
+    // allow-default: users is stored with the snapshot but no report, dashboard, finding or history column reads it, so an absent count reaches no figure
     users: Number(total.distinctUserCount ?? total.distantUserCount ?? 0),
     humanSessions: Math.max(0, sessions - botSessions),
   };
@@ -312,6 +329,7 @@ export function clarityFrustration(metrics = {}) {
     if (!total) continue;
     rows.push({
       label,
+      // allow-default: the occurrence count only fills the dashboard's Count column; frustration findings compare sessionShare, so a missing count cannot raise or hide one
       value: Number(total.subTotal ?? total.count ?? 0),
       sessionShare: Number(total.sessionsWithMetricPercentage ?? 0) / 100,
     });
@@ -341,6 +359,7 @@ export function normalizeClarityUrl(value) {
 
 /** Sessions by source and channel, by page, and by device, from the Traffic rows. */
 export function clarityBreakdowns(metrics = {}) {
+  // allow-default: a Traffic dimension row without a session count adds nothing to its bucket; the project total is checked in clarityTraffic
   const sessionsOf = (row) => Number(row.totalSessionCount ?? 0);
   const tally = (rows, keyOf) => {
     const map = new Map();
@@ -782,6 +801,7 @@ export function mergeDayGroups(days, dimension) {
   for (const rows of days) {
     for (const row of rows ?? []) {
       const key = String(row?.dimensions?.[dimension] ?? "");
+      // allow-default: Cloudflare's GraphQL returns count on every group the edge query selects, and graphql() throws on errors; a missing day is handled by rows ?? [] (tested)
       totals.set(key, (totals.get(key) ?? 0) + Number(row?.count ?? 0));
     }
   }

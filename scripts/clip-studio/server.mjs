@@ -294,6 +294,7 @@ export function createServer() {
         }
       }
       if (route.startsWith("/fonts/")) {
+        // allow-default: a brand font that cannot be read or downloaded answers 404, and the renderer falls back to the system font stack
         const body = await readBrandFont(route.slice("/fonts/".length)).catch(() => null);
         return body
           ? send(response, 200, body, types[".ttf"])

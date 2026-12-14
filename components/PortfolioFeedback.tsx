@@ -218,6 +218,7 @@ function elementFor(selector: string): Element | null {
   try {
     return document.querySelector(selector);
   } catch {
+    // allow-default: a saved note's selector that no longer parses matches no element, so locatePins gives that note no pin
     return null;
   }
 }
