@@ -68,6 +68,7 @@ function base64UrlToBytes(value: string) {
     const binary = atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   } catch {
+    // allow-default: an assertion part that is not valid base64url refuses the assertion
     return null;
   }
 }
@@ -143,6 +144,7 @@ export async function verifyAccessAssertion(
     try {
       return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
     } catch {
+      // allow-default: an assertion part that is not JSON refuses the assertion
       return null;
     }
   };
@@ -152,6 +154,7 @@ export async function verifyAccessAssertion(
   if (!header || !payload || !signature) return null;
   if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
 
+  // allow-default: a signing key that cannot be fetched refuses the assertion (fails closed); cert refetches are rate-limited above
   const key = await signingKey(team, header.kid).catch(() => null);
   if (!key) return null;
   const verified = await crypto.subtle.verify(

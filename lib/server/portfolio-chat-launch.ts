@@ -191,6 +191,7 @@ export function createPortfolioChatLaunchGuard({
         secret: config.identifierSecret!,
         actorKey,
         now: now(),
+      // allow-default: a session check that throws counts as no session, so the request is refused with 403 (fails closed)
       }).catch(() => null);
       if (!live) {
         return reject(403, "session_required", "Reload the page to ask again.");

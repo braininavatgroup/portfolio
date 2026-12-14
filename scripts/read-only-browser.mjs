@@ -6,6 +6,7 @@ function installReadOnlyBrowser(options = {}) {
   const telemetry = options.telemetry || [];
   const target = value => {
     try { return new URL(typeof value === 'string' || value instanceof URL ? String(value) : value?.url, browser.location.href); }
+    // allow-default: an unparseable URL is not a telemetry endpoint, so the request still meets the method check that refuses writes; its report shows an empty path
     catch { return null; }
   };
   const isTelemetry = value => {

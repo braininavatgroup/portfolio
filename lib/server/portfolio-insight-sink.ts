@@ -288,6 +288,7 @@ export function createPortfolioInsightSink({ env }: { env: PortfolioInsightSinkE
       if (!insightSinkActive(env)) return accepted();
       if (!(await withinLimit(env, request))) return accepted();
 
+      // allow-default: a telemetry body that fails to stream is dropped like an oversized one; the beacon is acknowledged and never retried
       const bytes = await readBoundedBody(request).catch(() => null);
       if (!bytes) return accepted();
       let parsed: unknown;

@@ -146,8 +146,9 @@ function processIsAlive(pid) {
   try {
     process.kill(Number(pid), 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    // EPERM means the process exists under another user, so its slot is still held.
+    return /** @type {NodeJS.ErrnoException} */ (error).code === "EPERM";
   }
 }
 
@@ -383,6 +384,7 @@ function gitHead() {
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
   } catch {
+    // allow-default: outside a git checkout the evidence records the commit as null rather than a guess
     return null;
   }
 }
@@ -394,6 +396,7 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   const file = path.resolve(options.file);
+  // allow-default: any stat failure ends in the Not a file error on the next line
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) throw new Error(`Not a file: ${file}`);
   const bytes = await readFile(file);

@@ -174,6 +174,7 @@ function readDraft(name) {
     const held = localStorage.getItem(draftKey(name));
     return held ? JSON.parse(held) : null;
   } catch {
+    // allow-default: a missing or unparseable working copy means there is none to restore; the saved spec file loads instead
     return null;
   }
 }
@@ -209,7 +210,9 @@ async function main() {
     draft = working;
     restoredWorkingCopy = true;
   }
-  const records = await (await fetch("/api/records")).json().catch(() => []);
+  const recordsResponse = await fetch("/api/records");
+  if (!recordsResponse.ok) throw new Error(`The map's records are not available: ${await recordsResponse.text()}`);
+  const records = await recordsResponse.json();
   const studio = await createClipStudio({ canvas, spec: draft, records });
 
   let time = 0,
@@ -260,6 +263,7 @@ async function main() {
       shotCount.textContent =
         `${draft.shots.length} · ${written.toFixed(1)}s of ${Number(draft.duration).toFixed(1)}s`;
       fitButton.hidden = false;
+      // allow-default: false tells each caller the draft was rejected; the error is already shown and the last good frame stays up
       return false;
     }
   }

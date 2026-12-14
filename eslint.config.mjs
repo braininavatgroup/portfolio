@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // A generated copy of another repository's lint; it is never edited here
+    // (tools/check-silent-defaults.source.json), so its style is not this repo's to fix.
+    "tools/check-silent-defaults.mjs",
   ]),
   eslint.configs.recommended,
   // Type-aware, not just syntactic. Without this, no-floating-promises,

@@ -3,14 +3,17 @@
 // allowlist, section order, the own-file-only request rule, and the phone
 // overflow and minimum text-size thresholds. The browser run itself is proven
 // by running the script, not here. Retire with the HTML dashboard.
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ALLOWED_LINK_PREFIXES,
   SCENARIOS,
   SECTION_HEADINGS,
+  acquireSlot,
   anchorFailures,
   defaultOutputDir,
   headingOrderFailure,
@@ -145,5 +148,24 @@ describe("scenarios", () => {
       [390, "light"],
       [390, "dark"],
     ]);
+  });
+});
+
+describe("browser slot", () => {
+  it("leaves a slot alone while its owner is alive under another user", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "verify-slot-"));
+    // Signalling a live process owned by another user fails with EPERM.
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => {
+      throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+    });
+    try {
+      await mkdir(path.join(root, "slot-0"));
+      await writeFile(path.join(root, "slot-0", "owner"), "4242");
+      await expect(acquireSlot({ root, slots: 1, waitMs: 300 })).rejects.toThrow(/No browser slot free/);
+      expect((await stat(path.join(root, "slot-0", "owner"))).isFile()).toBe(true);
+    } finally {
+      kill.mockRestore();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

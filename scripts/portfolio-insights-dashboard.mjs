@@ -151,6 +151,7 @@ export function safeExternalLink(url) {
   try {
     parsed = new URL(url);
   } catch {
+    // allow-default: a string that does not parse as a URL is not the Clarity project link, so no link is printed
     return null;
   }
   const expected = new URL(CLARITY_PROJECT_URL);
@@ -1202,6 +1203,7 @@ function journeysSection(context) {
       const withContact = objects.some((row) => Number.isFinite(row.contactSessions));
       const counted = objects.map((row) => [
         patternLabel(row, labelFor),
+        // allow-default: intelligence always gives journey pattern rows a numeric sessions; a malformed stored row counts as 0, which can only mark its group thin and withhold claims
         Number(row.sessions ?? row.count ?? 0),
         ...(withContact ? [Number.isFinite(row.contactSessions) ? row.contactSessions : "–"] : []),
       ]);
@@ -1263,6 +1265,7 @@ function chatEvidenceLabel(id, labelFor) {
 
 function chatTally(values) {
   const counts = new Map();
+  // allow-default: a value not counted yet starts its tally at zero; nothing is read here
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
 }

@@ -115,6 +115,7 @@ export async function capLog(path, limit = LOG_LIMIT_BYTES) {
   try {
     size = (await stat(path)).size;
   } catch (error) {
+    // allow-default: only ENOENT: a log that does not exist yet has nothing to cap; every other stat error propagates
     if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return false;
     throw error;
   }
@@ -130,7 +131,10 @@ const messageOf = (error) => (error instanceof Error ? error.message : String(er
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   // A run pointed at a log caps it first; a run with none never stops for it.
-  await capLog(process.env.PORTFOLIO_INSIGHTS_LOG).catch(() => false);
+  // A log that cannot be capped or made owner-only is said out loud; the run itself goes on.
+  await capLog(process.env.PORTFOLIO_INSIGHTS_LOG).catch((error) => {
+    process.stderr.write(`Could not cap the insights log: ${messageOf(error)}\n`);
+  });
   const result = await runInsights(options);
   process.stdout.write(result.output);
   if (options.dashboard && result.dashboardPath) {
