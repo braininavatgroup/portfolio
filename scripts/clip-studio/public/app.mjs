@@ -226,6 +226,12 @@ async function main() {
    * up and shows why. Anything that fails after an accepted draft is a fault:
    * the status says so, since nothing else on the page would, and it throws.
    */
+  /**
+   * The draft the studio last accepted, so a caller can tell a fault after that
+   * from a rejection. Undefined until the first one: pasted JSON can be null.
+   */
+  let acceptedDraft;
+
   function apply({ keepTime = true } = {}) {
     let rejection = null;
     try {
@@ -235,12 +241,14 @@ async function main() {
     }
     if (rejection) {
       note(rejection.error.message, "bad");
-      const written = draft.shots.reduce((total, shot) => total + (shot.duration ?? 0), 0);
-      shotCount.textContent =
-        `${draft.shots.length} · ${written.toFixed(1)}s of ${Number(draft.duration).toFixed(1)}s`;
+      // A rejected draft can be any JSON, one with no shot list included.
+      const shots = Array.isArray(draft?.shots) ? draft.shots : [];
+      const written = shots.reduce((total, shot) => total + (shot?.duration ?? 0), 0);
+      shotCount.textContent = `${shots.length} · ${written.toFixed(1)}s of ${Number(draft?.duration).toFixed(1)}s`;
       fitButton.hidden = false;
       return false;
     }
+    acceptedDraft = draft;
     dirty = true;
     keepDraft(draft);
     try {
@@ -368,13 +376,13 @@ async function main() {
     }
     const previous = draft;
     draft = parsed;
-    // A fault after an accepted draft leaves the new draft in place, so the
-    // controls follow it either way; only a rejected draft is rolled back.
-    let accepted = true;
+    // A fault after the studio accepted the draft leaves it in place, so the
+    // controls follow it; a draft the studio did not accept is rolled back,
+    // whether apply() returned or threw.
     try {
-      accepted = apply({ keepTime: false });
+      apply({ keepTime: false });
     } finally {
-      if (accepted) {
+      if (acceptedDraft === parsed) {
         selected = 0;
         drawShotFields();
         bind(backgroundFields, backgroundDefinitions);

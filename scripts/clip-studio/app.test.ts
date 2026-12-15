@@ -85,6 +85,20 @@ it("shows why a draft the studio rejects was rejected and keeps the last good sp
   expect((document.getElementById("fit-duration") as HTMLElement).hidden).toBe(false);
 });
 
+it("rolls back pasted JSON that is no spec at all, and the page keeps working", () => {
+  for (const pasted of [{}, [], "text", 7, null]) {
+    applyJson(pasted);
+    const status = document.getElementById("status")!;
+    expect(status.dataset.tone, JSON.stringify(pasted)).toBe("bad");
+    expect(localStorage.getItem("clip-studio-draft-intro")).toBeNull();
+  }
+  // The last good draft is still the working copy: adding a third 3s shot to
+  // its two is judged against its 6s, which the studio says in its own words.
+  (document.querySelector('[data-shot-action="add"]') as HTMLElement).click();
+  expect(document.getElementById("status")!.textContent).toMatch(/shots run 9\.00s/u);
+  expect((window as unknown as { clipStudio: { spec: { shots: unknown[] } } }).clipStudio.spec.shots).toHaveLength(2);
+});
+
 it("applies a draft the studio accepts and keeps it as the working copy", () => {
   applyJson({ ...saved, duration: 6, shots: [{ clip: "Idle", duration: 6 }] });
   expect(document.getElementById("status")!.textContent).toMatch(/1 shots .* unsaved/u);
