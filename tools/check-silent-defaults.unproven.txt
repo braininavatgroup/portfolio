@@ -1,0 +1,47 @@
+# Suppressions of the silent-default lint that name no proof (BIV-2273).
+# Each line is a file, a tab, then its allow-default comment and the line it covers.
+# These were here when the repository took the rule. Lines only leave this file:
+# fix the read, or add (test: <path>) or (decided: <issue>) to the comment, then
+# run `node tools/check-silent-defaults.mjs --prune`. Adding a line loosens the
+# check and needs the reviewer's sign-off.
+components/PortfolioFeedback.tsx	// allow-default: a saved note's selector that no longer parses matches no element, so locatePins gives that note no pin | return null;
+lib/page-error-beacon.ts	// allow-default: reporting an error must never cause another one; false tells the caller nothing was sent. | return false;
+lib/portfolio-chat-client.ts	// allow-default: a failed session request means no session yet; the chat caller rethrows the 403 and the page caller retries on the next question | return false;
+lib/server/portfolio-chat-launch.ts	// allow-default: a session check that throws counts as no session, so the request is refused with 403 (fails closed) | }).catch(() => null);
+lib/server/portfolio-chat-runtime.ts	// allow-default: a budget counter that cannot be reached refuses the paid model call with 503 rather than spending unmetered | return false;
+lib/server/portfolio-insight-sink.ts	// allow-default: a telemetry body that fails to stream is dropped like an oversized one; the beacon is acknowledged and never retried | const bytes = await readBoundedBody(request).catch(() => null);
+lib/touring-engine/datetime-format.mjs	return ''; // allow-default: an invalid IANA zone only drops the zone label; the wall time still prints
+scripts/clip-studio/public/app.mjs	// allow-default: a missing or unparseable working copy means there is none to restore; the saved spec file loads instead | return null;
+scripts/clip-studio/public/app.mjs	// allow-default: false tells each caller the draft was rejected; the error is already shown and the last good frame stays up | return false;
+scripts/clip-studio/public/live.mjs	// allow-default: a non-JSON error reply still reports failure through the fallback message below; the server's 200 reply is always JSON | const body = await response.json().catch(() => ({}));
+scripts/clip-studio/public/live.mjs	// allow-default: missing or corrupt saved play settings start the panel at its defaults | return {};
+scripts/clip-studio/server.mjs	// allow-default: a brand font that cannot be read or downloaded answers 404, and the renderer falls back to the system font stack | const body = await readBrandFont(route.slice("/fonts/".length)).catch(() => null);
+scripts/clip-studio/tools.mjs	// allow-default: a copy whose package.json cannot be read is not taken as the pinned version; it is still tried later as an ordinary npx copy | return null;
+scripts/clip-studio/tools.mjs	// allow-default: no npx cache directory means no npx copies; the other candidates are still tried and loadPlaywright throws setup advice if none loads | return [];
+scripts/clip-studio/tools.mjs	// allow-default: without a readable .playwright-version there is no pinned copy to prefer; loadPlaywright still tries every other copy | return null;
+scripts/portfolio-insights-assignments.mjs	// allow-default: a Keychain read that fails leaves no token; both callers (insights core and live.mjs) reject a null token with provisioning advice | catch { return null; }
+scripts/portfolio-insights-dashboard.mjs	// allow-default: a string that does not parse as a URL is not the Clarity project link, so no link is printed | return null;
+scripts/portfolio-insights-dashboard.mjs	// allow-default: a value not counted yet starts its tally at zero; nothing is read here | for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+scripts/portfolio-insights-dashboard.mjs	// allow-default: intelligence always gives journey pattern rows a numeric sessions; a malformed stored row counts as 0, which can only mark its group thin and withhold claims | Number(row.sessions ?? row.count ?? 0),
+scripts/portfolio-insights-intelligence.mjs	// allow-default: a value not counted yet starts its tally at zero; nothing is read here | for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+scripts/portfolio-insights-intelligence.mjs	// allow-default: content missing from the catalog (removed since its events) has no evidence to open, so it cannot raise a weak-evidence finding | const hasEvidence = (catalogEntry(catalog, row.contentId)?.evidenceCount ?? 0) > 0;
+scripts/portfolio-insights-records.mjs	// allow-default: a torn or hand-edited entry is treated as absent, not as a crash: a raw entry is skipped, and a source snapshot leaves the source unavailable rather than zero. | return null;
+scripts/portfolio-insights-records.mjs	// allow-default: an unparseable history line stays a null row so positions still mean the previous run; every history reader skips null rows | return null;
+scripts/portfolio-insights-records.mjs	// allow-default: an unreadable raw-events entry is skipped by readLatestRawEvents and kept by pruning (its name dates it); source snapshots never read through here | return null;
+scripts/portfolio-insights-report.mjs	// allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends | return Number(group?.count ?? 0);
+scripts/portfolio-insights-report.mjs	// allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends | return Number(group?.sum?.visits ?? 0);
+scripts/portfolio-insights-report.mjs	// allow-default: Cloudflare's GraphQL returns count on every group the edge query selects, and graphql() throws on errors; a missing day is handled by rows ?? [] (tested) | totals.set(key, (totals.get(key) ?? 0) + Number(row?.count ?? 0));
+scripts/portfolio-insights-report.mjs	// allow-default: a Traffic dimension row without a session count adds nothing to its bucket; the project total is checked in clarityTraffic | const sessionsOf = (row) => Number(row.totalSessionCount ?? 0);
+scripts/portfolio-insights-report.mjs	// allow-default: no performance group means the RUM dataset returned no rows for the window, so zero samples is the true answer (tested) | samples: Number(group?.count ?? 0),
+scripts/portfolio-insights-report.mjs	// allow-default: the occurrence count only fills the dashboard's Count column; frustration findings compare sessionShare, so a missing count cannot raise or hide one | value: Number(total.subTotal ?? total.count ?? 0),
+scripts/portfolio-insights-report.mjs	// allow-default: users is stored with the snapshot but no report, dashboard, finding or history column reads it, so an absent count reaches no figure | users: Number(total.distinctUserCount ?? total.distantUserCount ?? 0),
+scripts/portfolio-insights-storage.mjs	// allow-default: only ENOENT: a directory not created yet holds no records; every other read error propagates | if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return [];
+scripts/portfolio-insights-storage.mjs	// allow-default: only ENOENT: an absent file is an absent record; every other read error propagates | if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return null;
+scripts/portfolio-insights.mjs	// allow-default: only ENOENT: a log that does not exist yet has nothing to cap; every other stat error propagates | if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return false;
+scripts/read-only-browser.mjs	// allow-default: an unparseable URL is not a telemetry endpoint, so the request still meets the method check that refuses writes; its report shows an empty path | catch { return null; }
+scripts/verify-insights-dashboard.mjs	// allow-default: any stat failure ends in the Not a file error on the next line | const info = await stat(file).catch(() => null);
+scripts/verify-insights-dashboard.mjs	// allow-default: outside a git checkout the evidence records the commit as null rather than a guess | return null;
+worker/portfolio-insights-job.ts	// allow-default: a signing key that cannot be fetched refuses the assertion (fails closed); cert refetches are rate-limited above | const key = await signingKey(team, header.kid).catch(() => null);
+worker/portfolio-insights-job.ts	// allow-default: an assertion part that is not JSON refuses the assertion | return null;
+worker/portfolio-insights-job.ts	// allow-default: an assertion part that is not valid base64url refuses the assertion | return null;
+worker/signed-token.ts	// allow-default: a value that is not canonical base64url is no signature; the verifier returns false for null | return null;
