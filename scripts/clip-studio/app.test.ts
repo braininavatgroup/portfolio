@@ -43,7 +43,11 @@ const saved = {
 
 beforeEach(async () => {
   const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "public/index.html"), "utf8");
-  document.body.innerHTML = /<body>([\s\S]*)<\/body>/u.exec(page)![1].replace(/<script[\s\S]*?<\/script>/gu, "");
+  // The page's own script tags are dropped as elements, not by pattern: the
+  // test imports app.mjs itself below.
+  const parsed = new DOMParser().parseFromString(page, "text/html");
+  for (const script of parsed.querySelectorAll("script")) script.remove();
+  document.body.replaceChildren(...parsed.body.childNodes);
   window.history.replaceState(null, "", "/?mode=edit");
   localStorage.clear();
   vi.stubGlobal(
