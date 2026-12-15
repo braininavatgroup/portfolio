@@ -36,7 +36,7 @@ export function pinnedPlaywrightVersion(
   try {
     return readFileSync(file, "utf8").trim() || null;
   } catch {
-    // allow-default: without a readable .playwright-version there is no pinned copy to prefer; loadPlaywright still tries every other copy
+    // allow-default: without a readable .playwright-version there is no pinned copy to prefer; loadPlaywright still tries every other copy (test: scripts/clip-studio/spec.test.mjs)
     return null;
   }
 }
@@ -45,7 +45,7 @@ function moduleVersion(module) {
   try {
     return JSON.parse(readFileSync(path.join(module, "package.json"), "utf8")).version;
   } catch {
-    // allow-default: a copy whose package.json cannot be read is not taken as the pinned version; it is still tried later as an ordinary npx copy
+    // allow-default: a copy whose package.json cannot be read is not taken as the pinned version; it is still tried later as an ordinary npx copy (test: scripts/clip-studio/spec.test.mjs)
     return null;
   }
 }
@@ -59,7 +59,7 @@ export function npxPlaywrightModules(home = process.env.HOME ?? "") {
       .filter((module) => existsSync(module))
       .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   } catch {
-    // allow-default: no npx cache directory means no npx copies; the other candidates are still tried and loadPlaywright throws setup advice if none loads
+    // allow-default: no npx cache directory means no npx copies; the other candidates are still tried and loadPlaywright throws setup advice if none loads (test: scripts/clip-studio/spec.test.mjs)
     return [];
   }
 }

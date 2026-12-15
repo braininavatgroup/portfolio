@@ -140,6 +140,47 @@ describe("portfolio chat launch guard", () => {
     expect(rateLimit).not.toHaveBeenCalled();
   });
 
+  // BIV-2274: the session check is the gate in front of a paid model call. If
+  // the check itself throws, the request must be refused like a request with
+  // no session, never let through, and the thrown detail must not be recorded.
+  it("refuses with 403 when the session check itself throws", async () => {
+    const cookie = await sessionCookie();
+    vi.resetModules();
+    vi.doMock("./portfolio-chat-session", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("./portfolio-chat-session")>()),
+      verifySession: async () => {
+        throw new Error("session-check-detail");
+      },
+    }));
+    try {
+      const { createPortfolioChatLaunchGuard: guardWithFailingCheck } =
+        await import("./portfolio-chat-launch");
+      const rateLimit = vi.fn(async () => ({ success: true }));
+      const record = vi.fn();
+      const guard = guardWithFailingCheck({
+        config: publicConfig,
+        rateLimiter: { limit: rateLimit },
+        now: () => clock,
+        record,
+        randomId: () => "request-session-check-throws",
+      });
+
+      const result = await guard(chatRequest("203.0.113.10", cookie));
+
+      expect(result.ok).toBe(false);
+      if (result.ok) throw new Error("A session check that throws must reject.");
+      expect(result.response.status).toBe(403);
+      expect(await result.response.json()).toMatchObject({
+        code: "session_required",
+      });
+      expect(rateLimit).not.toHaveBeenCalled();
+      expect(JSON.stringify(record.mock.calls)).not.toContain("session-check-detail");
+    } finally {
+      vi.doUnmock("./portfolio-chat-session");
+      vi.resetModules();
+    }
+  });
+
   it("uses one stable privacy-safe actor identity for limiting and provider safety", async () => {
     const limit = vi.fn(async (input: { key: string }) => {
       void input;

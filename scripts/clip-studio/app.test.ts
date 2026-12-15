@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+// BIV-2274: the authoring page's apply() tells each caller whether the studio
+// accepted the working draft. Only the studio's validation rejects a draft; a
+// rejected draft leaves the last good spec in place and says why. The studio
+// (WebGL) and play mode are stood in for; the page module itself runs.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { resolveSpec } from "./public/spec.mjs";
+
+const studio = vi.hoisted(() => ({ renderFrame: () => {} }));
+
+vi.mock("./public/studio.mjs", () => ({
+  createClipStudio: async ({ spec }: { spec: unknown }) => {
+    let current = resolveSpec(spec);
+    return {
+      get spec() {
+        return current;
+      },
+      update(next: unknown) {
+        current = resolveSpec(next);
+      },
+      prepare: async () => {},
+      renderFrame: () => studio.renderFrame(),
+      setLive: () => {},
+      filmPace: () => {},
+    };
+  },
+}));
+vi.mock("./public/live.mjs", () => ({
+  createLiveMode: () => ({ start: async () => {}, stop: async () => {} }),
+}));
+
+const saved = {
+  name: "intro",
+  duration: 6,
+  shots: [
+    { clip: "Idle", duration: 3 },
+    { clip: "Jazz_Dance", duration: 3 },
+  ],
+};
+
+beforeEach(async () => {
+  const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "public/index.html"), "utf8");
+  document.body.innerHTML = /<body>([\s\S]*)<\/body>/u.exec(page)![1].replace(/<script[\s\S]*?<\/script>/gu, "");
+  window.history.replaceState(null, "", "/?mode=edit");
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/specs") return Response.json(["intro"]);
+      if (url === "/api/specs/intro") return Response.json(saved);
+      if (url === "/api/records") return Response.json([]);
+      return new Response("not found", { status: 404 });
+    }),
+  );
+  vi.resetModules();
+  await import("./public/app.mjs");
+  await vi.waitFor(() => expect(document.getElementById("status")!.textContent).toMatch(/shots/u));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  studio.renderFrame = () => {};
+});
+
+function applyJson(spec: unknown) {
+  (document.getElementById("json") as HTMLTextAreaElement).value = JSON.stringify(spec);
+  document.getElementById("apply-json")!.click();
+}
+
+it("shows why a draft the studio rejects was rejected and keeps the last good spec", () => {
+  applyJson({ ...saved, duration: 3.1 });
+  const status = document.getElementById("status")!;
+  expect(status.dataset.tone).toBe("bad");
+  expect(status.textContent).toMatch(/cannot be trimmed/u);
+  expect(status.textContent).not.toMatch(/unsaved/u);
+  expect((window as unknown as { clipStudio: { spec: { duration: number } } }).clipStudio.spec.duration).toBe(6);
+  expect(localStorage.getItem("clip-studio-draft-intro")).toBeNull();
+  expect((document.getElementById("fit-duration") as HTMLElement).hidden).toBe(false);
+});
+
+it("applies a draft the studio accepts and keeps it as the working copy", () => {
+  applyJson({ ...saved, duration: 6, shots: [{ clip: "Idle", duration: 6 }] });
+  expect(document.getElementById("status")!.textContent).toMatch(/1 shots .* unsaved/u);
+  expect(JSON.parse(localStorage.getItem("clip-studio-draft-intro")!).shots).toHaveLength(1);
+});
+
+it("does not report a fault after an accepted draft as a rejected draft", () => {
+  const faults: unknown[] = [];
+  const onError = (event: ErrorEvent) => {
+    faults.push(event.error);
+    event.preventDefault();
+  };
+  window.addEventListener("error", onError);
+  try {
+    let calls = 0;
+    studio.renderFrame = () => {
+      calls += 1;
+      if (calls === 1) throw new Error("canvas lost");
+    };
+    applyJson({ ...saved, duration: 6, shots: [{ clip: "Idle", duration: 6 }] });
+  } finally {
+    window.removeEventListener("error", onError);
+  }
+  expect(faults).toHaveLength(1);
+  expect(document.getElementById("status")!.dataset.tone).not.toBe("bad");
+  // The accepted draft stays the working copy rather than being rolled back.
+  expect(JSON.parse(localStorage.getItem("clip-studio-draft-intro")!).shots).toHaveLength(1);
+});

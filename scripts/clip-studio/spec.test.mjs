@@ -530,3 +530,82 @@ test("a missing tool is named rather than failing part-way", async () => {
   // The cached-browser fallback answers with a path or nothing, never a throw.
   assert.equal(cachedBrowser("/nowhere-on-this-machine"), null);
 });
+
+// BIV-2274: each place that looks for a Playwright copy treats an unreadable
+// candidate as "not this one" and goes on; loadPlaywright still ends in the
+// setup advice when nothing loads.
+test("an unreadable Playwright candidate is skipped, never preferred, and never fatal", async () => {
+  const { loadPlaywright, npxPlaywrightModules, pinnedPlaywrightVersion } = await import("./tools.mjs");
+  const home = mkdtempSync(path.join(os.tmpdir(), "portfolio-playwright-unreadable-")),
+    previousHome = process.env.HOME;
+  try {
+    // No npx cache at all: no npx copies, not an error.
+    assert.deepEqual(npxPlaywrightModules(home), []);
+    // A .playwright-version that cannot be read (here a directory) names no pin.
+    const versionDir = path.join(home, ".playwright-version");
+    mkdirSync(versionDir);
+    assert.equal(pinnedPlaywrightVersion(versionDir), null);
+
+    // An npx copy whose package.json does not parse is not taken as the pinned
+    // version, but is still tried with the other npx copies.
+    const broken = path.join(home, ".npm/_npx/a/node_modules/playwright");
+    mkdirSync(broken, { recursive: true });
+    writeFileSync(path.join(broken, "package.json"), "{torn");
+    process.env.HOME = home;
+    const tried = [];
+    assert.throws(
+      () =>
+        loadPlaywright((candidate) => {
+          tried.push(candidate);
+          throw new Error("Cannot find module");
+        }, "9.9.9"),
+      /clip:setup/,
+    );
+    const global = path.join(home, ".npm-global/lib/node_modules/playwright");
+    assert.deepEqual(tried.slice(-2), [global, broken], "tried once, after the global copy");
+    assert.equal(tried.filter((candidate) => candidate === broken).length, 1);
+  } finally {
+    process.env.HOME = previousHome;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// BIV-2274: a brand font the studio does not know is a 404; a known font that
+// cannot be read or downloaded is a server fault that says why, not a 404 that
+// looks like a missing file. The page still falls back to the system stack.
+test("the font route tells an unknown font from one that could not be fetched", async () => {
+  const cache = mkdtempSync(path.join(os.tmpdir(), "portfolio-clip-fonts-")),
+    previousCache = process.env.PORTFOLIO_CLIP_FONT_CACHE,
+    realFetch = globalThis.fetch;
+  process.env.PORTFOLIO_CLIP_FONT_CACHE = cache;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith("https://braininavat.systems/")) throw new TypeError("fetch failed: offline");
+    return realFetch(input, init);
+  };
+  const { server, origin } = await startServer(0);
+  try {
+    const unknown = await realFetch(`${origin}/fonts/not-a-brand-font.ttf`);
+    assert.equal(unknown.status, 404);
+
+    const offline = await realFetch(`${origin}/fonts/nhg-400.ttf`);
+    assert.equal(offline.status, 500);
+    assert.match(await offline.text(), /offline/);
+
+    // A cache entry that cannot be read is a fault too, not an absent font.
+    mkdirSync(path.join(cache, "nhg-500.ttf"));
+    const unreadable = await realFetch(`${origin}/fonts/nhg-500.ttf`);
+    assert.equal(unreadable.status, 500);
+    assert.match(await unreadable.text(), /EISDIR/);
+
+    writeFileSync(path.join(cache, "nhg-400.ttf"), "font bytes");
+    const cached = await realFetch(`${origin}/fonts/nhg-400.ttf`);
+    assert.equal(cached.status, 200);
+    assert.equal(await cached.text(), "font bytes");
+  } finally {
+    server.close();
+    globalThis.fetch = realFetch;
+    if (previousCache === undefined) delete process.env.PORTFOLIO_CLIP_FONT_CACHE;
+    else process.env.PORTFOLIO_CLIP_FONT_CACHE = previousCache;
+    rmSync(cache, { recursive: true, force: true });
+  }
+});

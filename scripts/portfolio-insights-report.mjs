@@ -78,14 +78,31 @@ export function windowForDays(days, now = new Date()) {
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
+/**
+ * A count the source must send, as a number. A missing or non-numeric count is
+ * a failed read, not zero: it throws, so the run shows the source as stale or
+ * unavailable instead of reporting 0. Counts may arrive as numeric strings.
+ * @param {unknown} raw
+ * @param {string} what
+ */
+function requiredCount(raw, what) {
+  const value = raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`${what} is missing or not a number, so the count is unknown.`);
+  return value;
+}
+
+/** A count that only fills a column: a number, or null when the source did not send one. */
+function countOrNull(raw) {
+  const value = raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
 function rumCount(group) {
-  // allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends
-  return Number(group?.count ?? 0);
+  return requiredCount(group?.count, "A Cloudflare RUM group's count");
 }
 
 function rumVisits(group) {
-  // allow-default: Cloudflare's GraphQL returns count and sum.visits on every group the query selects, and graphql() throws on errors; this covers only a group shape the schema never sends
-  return Number(group?.sum?.visits ?? 0);
+  return requiredCount(group?.sum?.visits, "A Cloudflare RUM group's sum.visits");
 }
 
 /** @returns {DailyRow[]} */
@@ -206,8 +223,9 @@ export function deriveBelievable(
 export function summarizePerformance(group) {
   const quantiles = group?.quantiles ?? {};
   return {
-    // allow-default: no performance group means the RUM dataset returned no rows for the window, so zero samples is the true answer (tested)
-    samples: Number(group?.count ?? 0),
+    // No performance group means the RUM dataset returned no rows for the
+    // window, so zero samples is the true answer; a group without a count is not.
+    samples: group === undefined || group === null ? 0 : requiredCount(group.count, "A Cloudflare RUM performance group's count"),
     firstContentfulPaint: {
       p50: microsecondsToMilliseconds(quantiles.firstContentfulPaintP50),
       p75: microsecondsToMilliseconds(quantiles.firstContentfulPaintP75),
@@ -302,8 +320,7 @@ export function clarityTraffic(metrics = {}) {
   return {
     sessions,
     botSessions,
-    // allow-default: users is stored with the snapshot but no report, dashboard, finding or history column reads it, so an absent count reaches no figure
-    users: Number(total.distinctUserCount ?? total.distantUserCount ?? 0),
+    users: countOrNull(total.distinctUserCount ?? total.distantUserCount),
     humanSessions: Math.max(0, sessions - botSessions),
   };
 }
@@ -329,8 +346,8 @@ export function clarityFrustration(metrics = {}) {
     if (!total) continue;
     rows.push({
       label,
-      // allow-default: the occurrence count only fills the dashboard's Count column; frustration findings compare sessionShare, so a missing count cannot raise or hide one
-      value: Number(total.subTotal ?? total.count ?? 0),
+      // Only fills the Count column; findings compare sessionShare.
+      value: countOrNull(total.subTotal ?? total.count),
       sessionShare: Number(total.sessionsWithMetricPercentage ?? 0) / 100,
     });
   }
@@ -359,8 +376,9 @@ export function normalizeClarityUrl(value) {
 
 /** Sessions by source and channel, by page, and by device, from the Traffic rows. */
 export function clarityBreakdowns(metrics = {}) {
-  // allow-default: a Traffic dimension row without a session count adds nothing to its bucket; the project total is checked in clarityTraffic
-  const sessionsOf = (row) => Number(row.totalSessionCount ?? 0);
+  // A dimension row without a session count is a failed read, like a project
+  // total without one: dropping it would also drop it from the exclusions.
+  const sessionsOf = (row) => requiredCount(row.totalSessionCount, "A Clarity Traffic row's totalSessionCount");
   const tally = (rows, keyOf) => {
     const map = new Map();
     for (const row of rows) {
@@ -680,7 +698,7 @@ export function formatReport(snapshot) {
       lines.push("  Clarity frustration signals (count, share of sessions)");
       for (const row of frustration) {
         lines.push(
-          `    ${row.label.padEnd(22)} ${String(row.value).padStart(5)}  ` +
+          `    ${row.label.padEnd(22)} ${String(row.value ?? "–").padStart(5)}  ` +
             `${percent(row.sessionShare ?? 0).padStart(6)}`,
         );
       }
@@ -801,8 +819,8 @@ export function mergeDayGroups(days, dimension) {
   for (const rows of days) {
     for (const row of rows ?? []) {
       const key = String(row?.dimensions?.[dimension] ?? "");
-      // allow-default: Cloudflare's GraphQL returns count on every group the edge query selects, and graphql() throws on errors; a missing day is handled by rows ?? [] (tested)
-      totals.set(key, (totals.get(key) ?? 0) + Number(row?.count ?? 0));
+      const requests = requiredCount(row?.count, "A Cloudflare edge group's count");
+      totals.set(key, (totals.has(key) ? totals.get(key) : 0) + requests);
     }
   }
   return totals;

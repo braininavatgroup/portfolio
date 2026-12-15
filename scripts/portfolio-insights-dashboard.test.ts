@@ -1013,6 +1013,71 @@ describe("the type scale", () => {
   });
 });
 
+// BIV-2274: a journey pattern row whose session count is missing is a count
+// nobody measured. It prints as unknown, never as "0 tab sessions", and it
+// cannot make its group look less thin than the counted rows make it.
+describe("journey pattern rows without a session count", () => {
+  const withEntries = (entries: unknown[]) =>
+    sectionOf(
+      renderDashboard({
+        snapshot: {
+          ...hostile,
+          intelligence: { ...intelligence, journeyPatterns: { ...intelligence.journeyPatterns, entries } },
+        },
+        history,
+        generatedAt: "2026-09-11T16:30:00.000Z",
+      }),
+      "Journeys",
+    );
+  const rowFor = (section: string, label: string) => {
+    const start = section.lastIndexOf("<tr>", section.indexOf(`<td>${label}</td>`));
+    return section.slice(start, section.indexOf("</tr>", start));
+  };
+
+  it("prints the missing count as unknown, not zero", () => {
+    const journeys = withEntries([
+      { contentId: "record-9q", label: "Record 9Q", sessions: 6 },
+      { contentId: "thread-x", label: "Thread X" },
+      { contentId: "thread-y", label: "Thread Y", sessions: "many" },
+    ]);
+    expect(rowFor(journeys, "Record 9Q")).toContain('<td class="num">6</td>');
+    for (const label of ["Thread X", "Thread Y"]) {
+      expect(rowFor(journeys, label)).toContain('<td class="num">–</td>');
+      expect(rowFor(journeys, label)).not.toMatch(/<td class="num">(0|NaN)<\/td>/u);
+    }
+  });
+
+  it("does not let an unknown row lift a thin group over the floor", () => {
+    const thin = withEntries([{ contentId: "record-9q", label: "Record 9Q", sessions: 4 }]);
+    const withUnknown = withEntries([
+      { contentId: "record-9q", label: "Record 9Q", sessions: 4 },
+      { contentId: "thread-y", label: "Thread Y", sessions: "many" },
+    ]);
+    const thinGroups = (section: string) => /(\d+) groups? below 5 tab sessions/u.exec(section)?.[1];
+    expect(thinGroups(withUnknown)).toBe(thinGroups(thin));
+  });
+});
+
+// BIV-2274: a frustration signal whose occurrence count Clarity did not send
+// shows its count as unknown, not as 0.
+it("prints a frustration count Clarity did not send as unknown", () => {
+  const page = renderDashboard({
+    snapshot: {
+      ...hostile,
+      sources: {
+        ...hostile.sources,
+        clarity: {
+          ...hostile.sources.clarity,
+          value: { ...clarityValue, frustration: [{ label: "Dead clicks", value: null, sessionShare: 0.031 }] },
+        },
+      },
+    },
+    history,
+    generatedAt: "2026-09-11T16:30:00.000Z",
+  });
+  expect(page).toContain('<td class="">Dead clicks</td><td class="num">–</td><td class="num">3.1%</td>');
+});
+
 describe("safeExternalLink", () => {
   it("accepts only the configured Clarity project", () => {
     expect(safeExternalLink("https://clarity.microsoft.com/projects/view/yatoiqtrjm/")).toBe(CLARITY_PROJECT_URL);
@@ -1032,6 +1097,16 @@ describe("safeExternalLink", () => {
   ])("rejects %s", (url) => {
     expect(safeExternalLink(url)).toBeNull();
   });
+
+  // BIV-2274: a link that does not parse is refused like any other, and never
+  // throws out of the render.
+  it.each(["not a url", "https://[clarity.microsoft.com/projects/view/yatoiqtrjm/", "//clarity.microsoft.com/projects/view/yatoiqtrjm/"])(
+    "rejects %s, which does not parse as a URL",
+    (url) => {
+      expect(() => new URL(url)).toThrow();
+      expect(safeExternalLink(url)).toBeNull();
+    },
+  );
 
   it("rejects non-strings", () => {
     expect(safeExternalLink(null as unknown as string)).toBeNull();
@@ -1107,6 +1182,22 @@ describe("the Chat section", () => {
     expect(chat).toContain("Content the answers cited");
     expect(chat).toContain("No answer was streamed.");
     expect(chat).toContain("insufficient evidence");
+  });
+
+  // BIV-2274: the Modes and Outcomes tables are tallies of the turns read;
+  // each value counts once per turn, starting from its first.
+  it("counts each mode and outcome once per question", () => {
+    const chat = sectionOf(
+      withChat([
+        turn({ requestId: "r1", mode: "portfolio", outcome: "answered" }),
+        turn({ requestId: "r2", mode: "portfolio", outcome: "answered" }),
+        turn({ requestId: "r3", mode: "general", outcome: "insufficient_evidence" }),
+      ]),
+      "Chat",
+    );
+    const table = (heading: string) => chat.slice(chat.indexOf(`<h3>${heading}</h3>`), chat.indexOf("</table>", chat.indexOf(`<h3>${heading}</h3>`)));
+    expect(table("Modes")).toContain('<tr><td>Portfolio</td><td class="num">2</td></tr><tr><td>General</td><td class="num">1</td></tr>');
+    expect(table("Outcomes")).toContain('<tr><td>answered</td><td class="num">2</td></tr><tr><td>insufficient evidence</td><td class="num">1</td></tr>');
   });
 
   it("says the window was empty rather than unavailable", () => {

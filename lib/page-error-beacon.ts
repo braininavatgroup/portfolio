@@ -68,7 +68,7 @@ export function createPageErrorBeacon({ location, send }: PageErrorBeaconOptions
       if (filename) body.filename = withoutQuery(filename);
       return send(ERROR_INTAKE_BEACON_URL, new Blob([JSON.stringify(body)], { type: "text/plain" }));
     } catch {
-      // allow-default: reporting an error must never cause another one; false tells the caller nothing was sent.
+      // allow-default: reporting an error must never cause another one; false tells the caller nothing was sent. (test: lib/page-error-beacon.test.ts)
       return false;
     }
   }

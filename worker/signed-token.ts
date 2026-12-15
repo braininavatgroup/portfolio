@@ -17,7 +17,7 @@ export function base64UrlToBytes(value: string) {
     const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
     return bytesToBase64Url(bytes) === value ? bytes : null;
   } catch {
-    // allow-default: a value that is not canonical base64url is no signature; the verifier returns false for null
+    // allow-default: a value that is not canonical base64url is no signature; the verifier returns false for null (test: worker/signed-token.test.ts)
     return null;
   }
 }

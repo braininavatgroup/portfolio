@@ -294,11 +294,13 @@ export function createServer() {
         }
       }
       if (route.startsWith("/fonts/")) {
-        // allow-default: a brand font that cannot be read or downloaded answers 404, and the renderer falls back to the system font stack
-        const body = await readBrandFont(route.slice("/fonts/".length)).catch(() => null);
+        // Only a name that is not a brand font is absent. A brand font that
+        // cannot be read or downloaded fails below with its cause (500); the
+        // page falls back to the system font stack either way.
+        const body = await readBrandFont(route.slice("/fonts/".length));
         return body
           ? send(response, 200, body, types[".ttf"])
-          : send(response, 404, "Font unavailable");
+          : send(response, 404, "Not a brand font");
       }
       if (route.startsWith("/vendor/three/addons/"))
         return sendFile(

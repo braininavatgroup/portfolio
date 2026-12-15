@@ -92,3 +92,30 @@ test('the read-only launcher refuses studio or personal browser overrides before
   }
   assert.equal(launched, false);
 });
+
+// BIV-2274: the guard's URL parse decides whether a request is answered as
+// telemetry. A URL that does not parse is never telemetry: a write to it is
+// refused before it reaches the network, and the refusal is reported with an
+// empty path. Runs the same function the browser gets, in a bare context.
+test('an unparseable URL is refused as a write, never answered as telemetry', async () => {
+  const {runInNewContext} = await import('node:vm');
+  const sent = [], reported = [];
+  const context = {
+    URL, Promise, TypeError, String, Response: class { constructor(body, init) { this.status = init.status; } },
+    location: {href: 'https://bradleyberkman.com/'},
+    fetch: (input, init) => { sent.push([String(input), init?.method ?? 'GET']); return Promise.resolve({status: 200}); },
+    report: record => { reported.push(record); },
+  };
+  context.globalThis = context;
+  runInNewContext(`(${installReadOnlyBrowser})(${JSON.stringify({reportName: 'report', telemetry: [{origin: 'https://bradleyberkman.com', path: '/api/portfolio-insight'}]})})`, context);
+  await assert.rejects(context.fetch('http://[not-a-host/api/portfolio-insight', {method: 'POST'}), /Read-only verification refused POST/);
+  assert.deepEqual(sent, []);
+  // The record is built inside the context, so compare it by value.
+  assert.deepEqual(JSON.parse(JSON.stringify(reported)), [{api: 'POST', path: '', unavailable: false}]);
+  // The parseable telemetry endpoint is still answered locally, and a read still goes out.
+  assert.equal((await context.fetch('/api/portfolio-insight', {method: 'POST'})).status, 204);
+  await context.fetch('/api/portfolio-insight');
+  assert.deepEqual(sent, []);
+  await context.fetch('/work');
+  assert.deepEqual(sent, [['/work', 'GET']]);
+});

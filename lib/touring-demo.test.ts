@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTouringShow, exampleTransport, savePromoterDetails, touringEvidence } from './touring-engine/demo.mjs';
+import { createTouringShow, exampleTransport, savePromoterDetails, touringEvidence, touringTime } from './touring-engine/demo.mjs';
 
 describe('Touring work sample', () => {
   it('carries a partial promoter answer through outstanding work, the draft, and the day sheet', () => {
@@ -41,5 +41,16 @@ describe('Touring work sample', () => {
     expect(after.hotel_name).toBe('');
     expect(after.driver_name).toBe('Alex Reed');
     expect(touringEvidence(after).daySheet.sections.some(s=>/accommodation/i.test(s.section))).toBe(false);
+  });
+
+  // BIV-2274: the zone label comes from Intl, and a zone Intl cannot read only
+  // drops the label; the wall time still prints. The demo's zone is the
+  // fixture's, and a visitor's promoter answer cannot change it.
+  it('keeps the wall time and drops only the label for a zone Intl cannot read', () => {
+    expect(touringTime('2026-10-16T23:00', 'America/New_York')).toBe('Fri, Oct 16 · 11:00 PM EDT');
+    expect(touringTime('2026-10-16T23:00', 'America/NewYork')).toBe('Fri, Oct 16 · 11:00 PM');
+    const show = savePromoterDetails(createTouringShow(), { timezone: 'America/NewYork' });
+    expect(show.timezone).toBe('America/New_York');
+    expect(touringEvidence(show).setTime).toBe('Fri, Oct 16 · 11:00 PM EDT');
   });
 });

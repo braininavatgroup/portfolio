@@ -2,7 +2,7 @@
   "repository": "braininavatgroup/consulting",
   "commit": "bd1eb8637a60008548a173bff6c5e190de427c4c",
   "sourceRoot": "apps/advancing-tool",
-  "adaptation": "Local .js import and JSDoc paths changed to .mjs. Removed unused catch bindings and one unused import; preserved an unused API parameter explicitly for source compatibility. One comment in datetime-format.mjs carries the silent-default lint's allow-default reason, worded as in the source after this commit. No behavior changes. No Google adapters or credentials included.",
+  "adaptation": "Local .js import and JSDoc paths changed to .mjs. Removed unused catch bindings and one unused import; preserved an unused API parameter explicitly for source compatibility. One comment in datetime-format.mjs carries the silent-default lint's allow-default reason, worded as in the source after this commit, plus the portfolio test that proves it (BIV-2274). No behavior changes. No Google adapters or credentials included.",
   "registrySha256": "610132253d4cd81838b98e5b1da77e0d67bc27f17bf455bcfa6744637b16ee19",
   "files": [
     {
@@ -21,7 +21,7 @@
       "source": "src/core/datetime-format.js",
       "sourceSha256": "cd26944a2affce260f58c2e6f6217c95de9b6207107274b33e84647fa4516a63",
       "file": "datetime-format.mjs",
-      "sha256": "013397f348c9afdf0e029cac75be9de51a214ce25fa1cd27bc7e77b4e18dd182"
+      "sha256": "83d90652102fd8645a8e605aa3a1c309bf15678aa8a5418c1b2c18785d020286"
     },
     {
       "source": "src/core/daysheet.js",

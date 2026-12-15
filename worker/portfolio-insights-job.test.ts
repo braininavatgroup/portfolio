@@ -155,6 +155,9 @@ describe("insights dashboard route", () => {
   it.each([
     ["no assertion at all", async () => ({})],
     ["an unsigned token", async () => ({ "cf-access-jwt-assertion": "not.a.jwt" })],
+    // BIV-2274: a part that is not base64url at all ("a" cannot be decoded)
+    // must refuse the assertion, not throw out of the route.
+    ["a token whose parts are not base64url", async () => ({ "cf-access-jwt-assertion": "a.b.c" })],
     [
       "a token for another Access application",
       async () => ({ "cf-access-jwt-assertion": await assertion({ team, aud: "someone-elses-tag" }) }),
@@ -293,6 +296,24 @@ describe("insights dashboard route", () => {
     expect((await call(request("https://insights.braininavat.dance/", headers)))?.status).toBe(200);
     expect((await call(request("https://insights.braininavat.dance/", headers)))?.status).toBe(200);
     expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  // BIV-2274: signing keys that cannot be fetched at all (a network error, not
+  // an HTTP status) refuse the assertion without reading the dashboard.
+  it("refuses, without reading the dashboard, when the signing keys cannot be fetched", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network unreachable");
+      }),
+    );
+    const response = await call(
+      request("https://insights.braininavat.dance/", {
+        "cf-access-jwt-assertion": await assertion({ team, aud: "aud-tag" }),
+      }),
+    );
+    expect(response?.status).toBe(403);
+    expect(store.reads).toEqual([]);
   });
 
   // A failed certs fetch must not become a cached refusal for the isolate's life.

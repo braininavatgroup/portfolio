@@ -6,6 +6,7 @@
  */
 import { createClipStudio } from "./studio.mjs";
 import { createLiveMode } from "./live.mjs";
+import { draftKey, keepDraft, readDraft } from "./drafts.mjs";
 import {
   backgroundFilms,
   backgroundKinds,
@@ -163,30 +164,6 @@ async function loadSpec(name) {
   return response.json();
 }
 
-/**
- * Edits are kept in the browser as a working copy, so a reload never loses a
- * session's tuning. Save writes the file and clears it.
- */
-const draftKey = (name) => `clip-studio-draft-${name}`;
-
-function readDraft(name) {
-  try {
-    const held = localStorage.getItem(draftKey(name));
-    return held ? JSON.parse(held) : null;
-  } catch {
-    // allow-default: a missing or unparseable working copy means there is none to restore; the saved spec file loads instead
-    return null;
-  }
-}
-
-function keepDraft(spec) {
-  try {
-    localStorage.setItem(draftKey(spec.name), JSON.stringify(spec));
-  } catch {
-    // Storage can be unavailable; Save still writes the file.
-  }
-}
-
 async function main() {
   const names = await (await fetch("/api/specs")).json(),
     wanted = params.get("spec") ?? names[0];
@@ -243,29 +220,37 @@ async function main() {
     });
   }
 
-  /** Applies the working draft. A rejected draft leaves the last good frame up. */
+  /**
+   * Applies the working draft and says whether it was accepted. Only the
+   * studio's own validation can reject a draft: it leaves the last good frame
+   * up and shows why. Anything that fails after an accepted draft is a fault
+   * and throws.
+   */
   function apply({ keepTime = true } = {}) {
+    let rejection = null;
     try {
       studio.update(draft);
-      dirty = true;
-      keepDraft(draft);
-      note(
-        `${studio.spec.shots.length} shots · ${studio.spec.totalDuration.toFixed(1)}s · ` +
-          `${studio.spec.width}×${studio.spec.height} · unsaved`,
-      );
-      drawShotList();
-      jsonBox.value = JSON.stringify(draft, null, 2);
-      show(keepTime ? Math.min(time, studio.spec.totalDuration) : 0);
-      return true;
     } catch (error) {
-      note(error.message, "bad");
+      rejection = { error };
+    }
+    if (rejection) {
+      note(rejection.error.message, "bad");
       const written = draft.shots.reduce((total, shot) => total + (shot.duration ?? 0), 0);
       shotCount.textContent =
         `${draft.shots.length} · ${written.toFixed(1)}s of ${Number(draft.duration).toFixed(1)}s`;
       fitButton.hidden = false;
-      // allow-default: false tells each caller the draft was rejected; the error is already shown and the last good frame stays up
       return false;
     }
+    dirty = true;
+    keepDraft(draft);
+    note(
+      `${studio.spec.shots.length} shots · ${studio.spec.totalDuration.toFixed(1)}s · ` +
+        `${studio.spec.width}×${studio.spec.height} · unsaved`,
+    );
+    drawShotList();
+    jsonBox.value = JSON.stringify(draft, null, 2);
+    show(keepTime ? Math.min(time, studio.spec.totalDuration) : 0);
+    return true;
   }
 
   function drawShotList() {

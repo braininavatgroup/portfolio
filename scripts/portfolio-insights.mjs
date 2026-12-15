@@ -115,7 +115,7 @@ export async function capLog(path, limit = LOG_LIMIT_BYTES) {
   try {
     size = (await stat(path)).size;
   } catch (error) {
-    // allow-default: only ENOENT: a log that does not exist yet has nothing to cap; every other stat error propagates
+    // allow-default: only ENOENT: a log that does not exist yet has nothing to cap; every other stat error propagates (test: scripts/portfolio-insights-run.test.ts)
     if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return false;
     throw error;
   }
