@@ -250,6 +250,38 @@ describe("PortfolioFeedback", () => {
     expect(screen.getByText("Too wide.").closest("li")!.getAttribute("data-focused")).toBe("true");
   });
 
+  // BIV-2274: a note's selector comes back from the server, and one that no
+  // longer parses must cost only that note's pin: the note stays listed, and
+  // the other notes keep theirs.
+  it("leaves a note whose selector does not parse unpinned and still pins the rest", async () => {
+    const api = transport();
+    const send = api.send.getMockImplementation()!;
+    api.send.mockImplementationOnce(async (draft) => {
+      const saved = await send(draft);
+      return { ...saved, target: { ...saved.target!, selector: "p.reader-summary >>> :not(" } };
+    });
+    const summary = document.body.appendChild(document.createElement("p"));
+    summary.className = "reader-summary";
+    summary.textContent = "Make complexity legible";
+    summary.getBoundingClientRect = () => ({ top: 100, left: 40, right: 240, bottom: 124, width: 200, height: 24, x: 40, y: 100, toJSON: () => ({}) });
+    render(<PortfolioFeedback reviewer="alice" transport={api} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Leave a note" }));
+    for (const note of ["Selector broke.", "Too wide."]) {
+      fireEvent.click(screen.getByRole("button", { name: "Point at something on the page" }));
+      fireEvent.click(summary, { clientX: 50, clientY: 110 });
+      fireEvent.change(screen.getByLabelText("Your note"), { target: { value: note } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      });
+    }
+    expect(screen.getByText("Selector broke.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+
+    expect(await screen.findByRole("button", { name: "Your note 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Your note 1" })).toBeNull();
+  });
+
   it("asks for a name when the link carried a placeholder code and sends it with each note", async () => {
     const api = transport();
     render(<PortfolioFeedback reviewer="name" transport={api} />);

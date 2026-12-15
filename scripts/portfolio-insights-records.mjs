@@ -164,7 +164,7 @@ export function recordStore(backend) {
     try {
       text = await backend.read(location, name);
     } catch {
-      // allow-default: an unreadable raw-events entry is skipped by readLatestRawEvents and kept by pruning (its name dates it); source snapshots never read through here
+      // allow-default: an unreadable raw-events entry is skipped by readLatestRawEvents and kept by pruning (its name dates it); source snapshots never read through here (test: scripts/portfolio-insights-storage.test.ts)
       return null;
     }
     return parseObject(text);
@@ -177,7 +177,7 @@ export function recordStore(backend) {
       const parsed = JSON.parse(text);
       return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
     } catch {
-      // allow-default: a torn or hand-edited entry is treated as absent, not as a crash: a raw entry is skipped, and a source snapshot leaves the source unavailable rather than zero.
+      // allow-default: a torn or hand-edited entry is treated as absent, not as a crash: a raw entry is skipped, and a source snapshot leaves the source unavailable rather than zero. (test: scripts/portfolio-insights-storage.test.ts)
       return null;
     }
   };
@@ -344,7 +344,7 @@ export function recordStore(backend) {
         try {
           return JSON.parse(line);
         } catch {
-          // allow-default: an unparseable history line stays a null row so positions still mean the previous run; every history reader skips null rows
+          // allow-default: an unparseable history line stays a null row so positions still mean the previous run; every history reader skips null rows (test: scripts/portfolio-insights-storage.test.ts)
           return null;
         }
       });

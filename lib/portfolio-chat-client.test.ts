@@ -54,6 +54,22 @@ describe("portfolio chat client", () => {
     expect(fetchImplementation).toHaveBeenCalledTimes(2);
   });
 
+  // BIV-2274: a session request that never gets an answer (network error,
+  // timeout) is a failed reopen. The visitor gets the endpoint's own session
+  // error, not a second question sent without a session and not the raw
+  // network failure.
+  it("preserves the session error when the reopen request itself fails", async () => {
+    const fetchImplementation = vi.fn(async (url: RequestInfo | URL) => {
+      if (url === "/api/portfolio-chat/session") throw new TypeError("Failed to fetch");
+      return Response.json({ code: "session_required", message: "Session needed" }, { status: 403 });
+    });
+    await expect(streamPortfolioAnswer("Question", {
+      fetchImplementation,
+      onEvent: () => {},
+    })).rejects.toMatchObject({ code: "session_required" });
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+  });
+
   it("sends per-visit routing state and accepts the hidden turn mode event", async () => {
     const events: PortfolioChatEvent[] = [];
     const fetchImplementation = vi.fn(async () =>

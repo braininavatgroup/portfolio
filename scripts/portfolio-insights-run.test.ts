@@ -620,6 +620,31 @@ describe("the local run", () => {
     expect(LOG_LIMIT_BYTES).toBe(1_048_576);
   });
 
+  // BIV-2274: a torn history line stays a null row in its place; the run's
+  // readers (previous summary, dashboard trends, the history table) skip it,
+  // and the next append keeps it.
+  it("runs past a torn history line and keeps it", async () => {
+    await run();
+    await writeFile(join(directory, "history.jsonl"), `${await text("history.jsonl")}{"capturedAt":"2026-09-11T\n`);
+    const result = await run(["--history"], { now: "2026-09-11T12:00:00.000Z" });
+    expect(result.exitCode).toBe(0);
+    const again = await run([], { now: "2026-09-11T13:00:00.000Z" });
+    expect(again.exitCode).toBe(0);
+    const lines = (await text("history.jsonl")).trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe('{"capturedAt":"2026-09-11T');
+  });
+
+  // BIV-2274: only a log that does not exist yet has nothing to cap; a log
+  // path that cannot be checked fails the run's cap with its cause.
+  it("fails the cap with its cause when the log path cannot be checked", async () => {
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "not-a-directory"), "");
+    await expect(capLog(join(directory, "not-a-directory", "portfolio-insights.log"), 10)).rejects.toMatchObject({
+      code: "ENOTDIR",
+    });
+  });
+
   it("runs every insights suite from test:insights", async () => {
     const { scripts } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
     expect(scripts["test:insights"]).toBe(

@@ -314,6 +314,70 @@ describe("summarizeClarity", () => {
   });
 });
 
+// BIV-2274: a count a source must send but did not is a failed read. The
+// Cloudflare and Clarity summaries throw (the source then shows as stale or
+// unavailable, never as zero traffic), and a count that only fills a column is
+// stored as unknown rather than as 0.
+describe("a count the source did not send", () => {
+  it("fails a Cloudflare RUM group without count or visits instead of reading zero", () => {
+    expect(() => summarizeDaily([{ dimensions: { date: "2026-09-01" }, sum: { visits: 2 } }])).toThrow(/count/u);
+    expect(() => summarizeDaily([{ dimensions: { date: "2026-09-01" }, count: 5 }])).toThrow(/visits/u);
+    expect(() => rankDimension([{ dimensions: { countryName: "US" }, count: "lots", sum: { visits: 1 } }], "countryName")).toThrow(/count/u);
+    expect(summarizeDaily([{ dimensions: { date: "2026-09-01" }, count: "0", sum: { visits: 0 } }])).toEqual([
+      { date: "2026-09-01", pageloads: 0, visits: 0 },
+    ]);
+  });
+
+  it("does not read a blank string, a boolean or a list as a count", () => {
+    for (const count of [" ", "", [], [3], false, true, {}, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => summarizeDaily([{ dimensions: { date: "2026-09-01" }, count, sum: { visits: 1 } }]), JSON.stringify(count)).toThrow(
+        /count/u,
+      );
+    }
+    const blank = { Traffic: [{ totalSessionCount: 20 }, { totalSessionCount: " ", Source: "localhost:3000", Channel: "Other" }] };
+    expect(() => clarityBreakdowns(blank)).toThrow(/totalSessionCount/u);
+    expect(summarizeDaily([{ dimensions: { date: "2026-09-01" }, count: " 12 ", sum: { visits: 3 } }])).toEqual([
+      { date: "2026-09-01", pageloads: 12, visits: 3 },
+    ]);
+  });
+
+  it("reads no performance group as zero samples, but a group without a count as a failed read", () => {
+    expect(summarizePerformance(undefined).samples).toBe(0);
+    expect(() => summarizePerformance({ quantiles: {} })).toThrow(/count/u);
+    expect(() => summarizePerformanceByDevice([{ dimensions: { deviceType: "mobile" }, quantiles: {} }])).toThrow(/count/u);
+  });
+
+  it("fails an edge group without a count instead of adding nothing", () => {
+    const withoutCount = [[{ dimensions: { edgeResponseStatus: 500 } }]] as unknown as Parameters<typeof mergeDayGroups>[0];
+    expect(() => mergeDayGroups(withoutCount, "edgeResponseStatus")).toThrow(/count/u);
+  });
+
+  it("fails a Clarity Traffic dimension row without a session count", () => {
+    const metrics = {
+      Traffic: [
+        { totalSessionCount: 20, totalBotSessionCount: 0 },
+        { totalBotSessionCount: 0, Source: "localhost:3000", Channel: "Other" },
+      ],
+    };
+    expect(() => clarityBreakdowns(metrics)).toThrow(/totalSessionCount/u);
+  });
+
+  it("stores an occurrence or user count Clarity did not send as unknown", () => {
+    const metrics = {
+      Traffic: [{ totalSessionCount: 20, totalBotSessionCount: 0 }],
+      RageClickCount: [{ sessionsCount: 20, sessionsWithMetricPercentage: "5" }],
+    };
+    expect(clarityFrustration(metrics)).toEqual([{ label: "Rage clicks", value: null, sessionShare: 0.05 }]);
+    expect(clarityTraffic(metrics).users).toBeNull();
+    const report = formatReport({
+      capturedAt: "2026-09-11T16:00:00.000Z",
+      window: { start: "2026-09-05T00:00:00.000Z", end: "2026-09-11T23:59:59.000Z" },
+      clarity: { traffic: clarityTraffic(metrics), frustration: clarityFrustration(metrics) },
+    });
+    expect(report).toMatch(/Rage clicks\s+–\s+5\.0%/u);
+  });
+});
+
 describe("normalizeClarityUrl", () => {
   it("drops tracking parameters and keeps the ones that name a view", () => {
     expect(

@@ -394,6 +394,31 @@ describe("portfolio insight sink", () => {
     expect(PORTFOLIO_INSIGHTS.writeDataPoint).not.toHaveBeenCalled();
   });
 
+  // BIV-2274: a beacon body that breaks off mid-stream is dropped like an
+  // oversized one. The visitor's page is answered the same way, and nothing
+  // partial is written.
+  it("drops a body that fails while streaming, without writing or erroring", async () => {
+    const PORTFOLIO_INSIGHTS = dataset();
+    const sink = createPortfolioInsightSink({ env: { ...activeEnv, PORTFOLIO_INSIGHTS } });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"action":"en'));
+        controller.error(new Error("connection reset"));
+      },
+    });
+    const request = new Request("https://bradleyberkman.com/api/portfolio-insight", {
+      method: "POST",
+      headers: { "content-type": "text/plain;charset=UTF-8" },
+      body,
+      duplex: "half",
+    } as RequestInit);
+
+    const response = await sink.handle(request);
+
+    expect(response.status).toBe(204);
+    expect(PORTFOLIO_INSIGHTS.writeDataPoint).not.toHaveBeenCalled();
+  });
+
   it("never lets a sink failure change the response", async () => {
     const sink = createPortfolioInsightSink({
       env: {

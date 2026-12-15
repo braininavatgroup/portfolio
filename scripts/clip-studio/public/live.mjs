@@ -26,20 +26,33 @@ function recorderType() {
   return wanted.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
 }
 
-/**
- * Wires play mode onto an existing studio. Returns handles the page uses to
- * enter and leave the mode; nothing runs until `start` is called.
- */
 /** Everything in the play panel, so a reload keeps the take you had set up. */
-function readSettings() {
+export function readSettings() {
   try {
     return JSON.parse(localStorage.getItem(settingsKey) ?? "{}");
   } catch {
-    // allow-default: missing or corrupt saved play settings start the panel at its defaults
+    // allow-default: missing or corrupt saved play settings start the panel at its defaults (test: scripts/clip-studio/browser-storage.test.mjs)
     return {};
   }
 }
 
+/** Sends a finished take to the studio server; answers the status line and its tone. */
+export async function uploadTake(blob, send = fetch) {
+  const response = await send("/api/record", {
+    method: "POST",
+    headers: { "content-type": "video/webm" },
+    body: blob,
+  });
+  // allow-default: a non-JSON error reply still reports failure through the fallback message below; the server's 200 reply is always JSON (test: scripts/clip-studio/browser-storage.test.mjs)
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) return [body.error ?? "The take could not be saved", "bad"];
+  return [`Saved ${body.file}`, "good"];
+}
+
+/**
+ * Wires play mode onto an existing studio. Returns handles the page uses to
+ * enter and leave the mode; nothing runs until `start` is called.
+ */
 export function createLiveMode({ studio, canvas, elements, records, onStatus }) {
   const {
     playButton,
@@ -353,15 +366,7 @@ export function createLiveMode({ studio, canvas, elements, records, onStatus }) 
 
   async function upload(blob) {
     status(`Saving ${(blob.size / 1_000_000).toFixed(1)} MB…`);
-    const response = await fetch("/api/record", {
-      method: "POST",
-      headers: { "content-type": "video/webm" },
-      body: blob,
-    });
-    // allow-default: a non-JSON error reply still reports failure through the fallback message below; the server's 200 reply is always JSON
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) return status(body.error ?? "The take could not be saved", "bad");
-    status(`Saved ${body.file}`, "good");
+    status(...(await uploadTake(blob)));
   }
 
   function toggleRecording() {

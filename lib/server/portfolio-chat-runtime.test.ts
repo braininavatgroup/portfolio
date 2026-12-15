@@ -220,6 +220,41 @@ describe("portfolio chat runtime", () => {
     });
   });
 
+  // BIV-2274: the budget counter is what bounds spend on the paid model. A
+  // counter that cannot be reached, or answers with an error, must refuse the
+  // call, never let it through unmetered.
+  it.each([
+    [
+      "throws",
+      async () => {
+        throw new Error("durable object unreachable");
+      },
+    ],
+    ["answers 500", async () => new Response("counter down", { status: 500 })],
+    ["answers a body that is not JSON", async () => new Response("<html>", { status: 200 })],
+  ])("refuses the paid model call when the budget counter %s", async (_name, fetchCounter) => {
+    const getProvider = vi.fn();
+    const stub = { fetch: vi.fn(fetchCounter) };
+    const runtime = createPortfolioChatRuntime({
+      env: {
+        PORTFOLIO_CHAT_DAILY_REQUEST_LIMIT: "5",
+        OPENAI_API_KEY: "sk-server-only",
+        OPENAI_PORTFOLIO_MODEL: "portfolio-model",
+        PORTFOLIO_CHAT_BUDGET: { getByName: vi.fn(() => stub) },
+      },
+      getProvider,
+      randomId: () => "budget-unreachable",
+      record: () => {},
+    });
+
+    const response = await runtime.handleChat(chatRequest());
+
+    expect(stub.fetch).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "budget_exhausted" });
+    expect(getProvider).not.toHaveBeenCalled();
+  });
+
   it("rejects an oversized chat body before rate limiting, budget use, or provider construction", async () => {
     const getProvider = vi.fn();
     const limit = vi.fn();

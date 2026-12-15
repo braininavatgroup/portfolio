@@ -154,7 +154,7 @@ async function consumeProviderBudget(
       Reflect.get(result, "success") === true
     );
   } catch {
-    // allow-default: a budget counter that cannot be reached refuses the paid model call with 503 rather than spending unmetered
+    // allow-default: a budget counter that cannot be reached refuses the paid model call with 503 rather than spending unmetered (test: lib/server/portfolio-chat-runtime.test.ts)
     return false;
   }
 }

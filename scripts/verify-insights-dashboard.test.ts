@@ -16,10 +16,12 @@ import {
   acquireSlot,
   anchorFailures,
   defaultOutputDir,
+  gitHead,
   headingOrderFailure,
   isAllowedHref,
   SCHEDULED_DASHBOARD_URL,
   layoutFailures,
+  main,
   parseArguments,
   runIdFor,
   unexpectedRequests,
@@ -165,6 +167,35 @@ describe("browser slot", () => {
       expect((await stat(path.join(root, "slot-0", "owner"))).isFile()).toBe(true);
     } finally {
       kill.mockRestore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// BIV-2274: the evidence records the commit it checked, or null outside a git
+// checkout, never a guess; and a target that cannot be read is refused with
+// its cause before any browser starts.
+describe("evidence inputs that cannot be read", () => {
+  it("records the commit in a checkout and null outside one", async () => {
+    expect(gitHead()).toMatch(/^[0-9a-f]{40}$/u);
+    const outside = await mkdtemp(path.join(os.tmpdir(), "verify-insights-no-git-"));
+    try {
+      expect(gitHead(outside)).toBeNull();
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a target that cannot be read, with its cause, or that is not a file", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "verify-insights-target-"));
+    try {
+      const missing = path.join(root, "dashboard.html");
+      await expect(main(["--file", missing])).rejects.toMatchObject({
+        message: `Not a file: ${missing}`,
+        cause: { code: "ENOENT" },
+      });
+      await expect(main(["--file", root])).rejects.toThrow(`Not a file: ${root}`);
+    } finally {
       await rm(root, { recursive: true, force: true });
     }
   });

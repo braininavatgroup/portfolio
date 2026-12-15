@@ -215,8 +215,7 @@ function median(values) {
  */
 function tally(values) {
   const counts = new Map();
-  // allow-default: a value not counted yet starts its tally at zero; nothing is read here
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of values) counts.set(value, counts.has(value) ? counts.get(value) + 1 : 1);
   return [...counts.entries()]
     .map(([value, sessions]) => ({ value, sessions }))
     .sort((left, right) => right.sessions - left.sessions || left.value.localeCompare(right.value));
@@ -820,8 +819,10 @@ export function deriveFindings(current, previous) {
 
   const catalog = current.contentCatalog ?? {};
   for (const row of current.content ?? []) {
-    // allow-default: content missing from the catalog (removed since its events) has no evidence to open, so it cannot raise a weak-evidence finding
-    const hasEvidence = (catalogEntry(catalog, row.contentId)?.evidenceCount ?? 0) > 0;
+    // Content missing from the catalog (removed since its events) has no
+    // evidence to open, so it cannot raise a weak-evidence finding.
+    const catalogued = catalogEntry(catalog, row.contentId);
+    const hasEvidence = catalogued !== null && catalogued.evidenceCount > 0;
     if (
       !hasEvidence ||
       row.sessions < MIN_PATTERN_SESSIONS ||

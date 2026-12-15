@@ -12,6 +12,7 @@ import {
   ensurePrivateDirectory,
   pruneRawSnapshots,
   rawEventsFileName,
+  readHistory,
   readLatestRawEvents,
   readSourceSnapshot,
   resolveSourceResult,
@@ -334,6 +335,44 @@ describe("raw events and retention", () => {
     expect(await pruneRawSnapshots(join(root, "absent"), new Date())).toEqual([]);
     await expect(pruneRawSnapshots(directory, "not a date")).rejects.toThrow(/now/u);
     await expect(pruneRawSnapshots(directory, new Date(), 0)).rejects.toThrow(/retentionDays/u);
+  });
+});
+
+// BIV-2274: what each record read does when the read fails. Only an absent
+// file or directory reads as no record; any other I/O error propagates, except
+// for a raw-events entry, which is one lost fallback: it is skipped when
+// reading and kept by pruning, whose decision rests on the entry's name.
+describe("record reads that fail", () => {
+  it("propagates a source snapshot that exists but cannot be read", async () => {
+    await mkdir(join(directory, "source-clarity.json"), { recursive: true });
+    await expect(readSourceSnapshot(directory, "clarity")).rejects.toMatchObject({ code: "EISDIR" });
+  });
+
+  it("propagates a records location that exists but is not a directory", async () => {
+    await writeFile(join(root, "not-a-directory"), "");
+    await expect(pruneRawSnapshots(join(root, "not-a-directory"), new Date())).rejects.toMatchObject({ code: "ENOTDIR" });
+    await expect(readLatestRawEvents(join(root, "not-a-directory"), new Date())).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+
+  it("skips a raw-events entry it cannot read, and pruning keeps it", async () => {
+    const now = "2026-09-11T00:00:00.000Z";
+    // 170 days old: inside retention, and old enough that pruning reads it.
+    const unreadable = rawEventsFileName("2026-03-25T00:00:00.000Z");
+    await writeRawEvents(directory, [{ step: "older" }], "2026-03-20T00:00:00.000Z");
+    await mkdir(join(directory, unreadable));
+
+    expect(await readLatestRawEvents(directory, now)).toEqual({
+      capturedAt: "2026-03-20T00:00:00.000Z",
+      events: [{ step: "older" }],
+    });
+    expect(await pruneRawSnapshots(directory, now)).toEqual([]);
+    expect((await readdir(directory)).sort()).toContain(unreadable);
+  });
+
+  it("keeps an unparseable history line as a null row in its place", async () => {
+    await ensurePrivateDirectory(directory);
+    await writeFile(join(directory, "history.jsonl"), '{"run":1}\n{"run":2,"tor\n{"run":3}\n');
+    expect(await readHistory(directory)).toEqual([{ run: 1 }, null, { run: 3 }]);
   });
 });
 

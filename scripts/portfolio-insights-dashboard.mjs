@@ -151,7 +151,7 @@ export function safeExternalLink(url) {
   try {
     parsed = new URL(url);
   } catch {
-    // allow-default: a string that does not parse as a URL is not the Clarity project link, so no link is printed
+    // allow-default: a string that does not parse as a URL is not the Clarity project link, so no link is printed (test: scripts/portfolio-insights-dashboard.test.ts)
     return null;
   }
   const expected = new URL(CLARITY_PROJECT_URL);
@@ -1201,13 +1201,15 @@ function journeysSection(context) {
       const objects = rows.filter((row) => row && typeof row === "object");
       // Opening paths also say how many of those tab sessions reached contact.
       const withContact = objects.some((row) => Number.isFinite(row.contactSessions));
+      // A row without a numeric count is unknown: it prints "–" and adds
+      // nothing to its group's total, so it can neither show as zero sessions
+      // nor lift a thin group over the floor.
       const counted = objects.map((row) => [
         patternLabel(row, labelFor),
-        // allow-default: intelligence always gives journey pattern rows a numeric sessions; a malformed stored row counts as 0, which can only mark its group thin and withhold claims
-        Number(row.sessions ?? row.count ?? 0),
+        Number.isFinite(row.sessions) ? row.sessions : Number.isFinite(row.count) ? row.count : "–",
         ...(withContact ? [Number.isFinite(row.contactSessions) ? row.contactSessions : "–"] : []),
       ]);
-      const total = counted.reduce((sum, [, sessions]) => sum + Number(sessions), 0);
+      const total = counted.reduce((sum, [, sessions]) => (typeof sessions === "number" ? sum + sessions : sum), 0);
       if (counted.length > 0 && total < PATTERN_MINIMUM) thinGroups += 1;
       groups.push(
         `<h3>${escapeHtml(title)}</h3>` +
@@ -1265,8 +1267,7 @@ function chatEvidenceLabel(id, labelFor) {
 
 function chatTally(values) {
   const counts = new Map();
-  // allow-default: a value not counted yet starts its tally at zero; nothing is read here
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of values) counts.set(value, counts.has(value) ? counts.get(value) + 1 : 1);
   return [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
 }
 
@@ -1573,7 +1574,7 @@ function diagnostics(context, history) {
         chart: "",
         tableHtml: table(
           ["Signal", "Count", "Sessions"],
-          clarity.frustration.map((f) => [f.label, f.value, `${((f.sessionShare ?? 0) * 100).toFixed(1)}%`]),
+          clarity.frustration.map((f) => [f.label, Number.isFinite(f.value) ? f.value : "–", `${((f.sessionShare ?? 0) * 100).toFixed(1)}%`]),
         ).replace("<details>", "<details open>"),
       }),
     );

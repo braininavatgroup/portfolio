@@ -583,6 +583,16 @@ describe("content findings", () => {
     expect(build(noEvidence).findings.filter((item) => item.message.includes("rarely opened"))).toEqual([]);
   });
 
+  // BIV-2274: content the catalog no longer has (removed since its events)
+  // has no evidence the reader could have opened, so it raises no weak-evidence
+  // finding; the same reads of catalogued content with evidence do.
+  it("stays silent for content missing from the catalog", () => {
+    const removed = sessions("r", 5, () => [entry(), open("retired"), attention("retired", 90, 95)]);
+    expect(build(removed).content.map((row) => row.contentId)).toContain("retired");
+    expect(build(removed).findings.filter((item) => item.message.includes("rarely opened"))).toEqual([]);
+    expect(build(reads(95)).findings.filter((item) => item.message.includes("rarely opened"))).toHaveLength(1);
+  });
+
   const pathSessions = (otherCount: number, otherContacts: number) => [
     ...sessions("path", 5, (index) =>
       index < 2 ? [entry(), open("kickoff"), open("bradley"), contact()] : [entry(), open("kickoff"), open("bradley")],
