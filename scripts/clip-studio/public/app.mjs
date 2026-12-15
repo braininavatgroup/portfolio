@@ -223,8 +223,8 @@ async function main() {
   /**
    * Applies the working draft and says whether it was accepted. Only the
    * studio's own validation can reject a draft: it leaves the last good frame
-   * up and shows why. Anything that fails after an accepted draft is a fault
-   * and throws.
+   * up and shows why. Anything that fails after an accepted draft is a fault:
+   * the status says so, since nothing else on the page would, and it throws.
    */
   function apply({ keepTime = true } = {}) {
     let rejection = null;
@@ -243,13 +243,18 @@ async function main() {
     }
     dirty = true;
     keepDraft(draft);
+    try {
+      drawShotList();
+      jsonBox.value = JSON.stringify(draft, null, 2);
+      show(keepTime ? Math.min(time, studio.spec.totalDuration) : 0);
+    } catch (fault) {
+      note(`The draft was applied, but the studio could not redraw it: ${fault.message}`, "bad");
+      throw fault;
+    }
     note(
       `${studio.spec.shots.length} shots · ${studio.spec.totalDuration.toFixed(1)}s · ` +
         `${studio.spec.width}×${studio.spec.height} · unsaved`,
     );
-    drawShotList();
-    jsonBox.value = JSON.stringify(draft, null, 2);
-    show(keepTime ? Math.min(time, studio.spec.totalDuration) : 0);
     return true;
   }
 
@@ -363,15 +368,22 @@ async function main() {
     }
     const previous = draft;
     draft = parsed;
-    if (!apply({ keepTime: false })) {
-      draft = previous;
-      return;
+    // A fault after an accepted draft leaves the new draft in place, so the
+    // controls follow it either way; only a rejected draft is rolled back.
+    let accepted = true;
+    try {
+      accepted = apply({ keepTime: false });
+    } finally {
+      if (accepted) {
+        selected = 0;
+        drawShotFields();
+        bind(backgroundFields, backgroundDefinitions);
+        bind(sceneFields, sceneDefinitions);
+        bind(frameFields, frameDefinitions);
+      } else {
+        draft = previous;
+      }
     }
-    selected = 0;
-    drawShotFields();
-    bind(backgroundFields, backgroundDefinitions);
-    bind(sceneFields, sceneDefinitions);
-    bind(frameFields, frameDefinitions);
   });
 
   saveButton.addEventListener("click", async () => {

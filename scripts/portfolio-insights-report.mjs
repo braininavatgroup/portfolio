@@ -86,14 +86,19 @@ export function windowForDays(days, now = new Date()) {
  * @param {string} what
  */
 function requiredCount(raw, what) {
-  const value = raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw);
-  if (!Number.isFinite(value)) throw new Error(`${what} is missing or not a number, so the count is unknown.`);
+  const value = countOrNull(raw);
+  if (value === null) throw new Error(`${what} is missing or not a number, so the count is unknown.`);
   return value;
 }
 
-/** A count that only fills a column: a number, or null when the source did not send one. */
+/**
+ * A count that only fills a column: a number, or null when the source did not
+ * send one. Only a finite number or a string holding one counts; a blank
+ * string, a boolean or a list is not a count, whatever `Number()` makes of it.
+ * @param {unknown} raw
+ */
 function countOrNull(raw) {
-  const value = raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw);
+  const value = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
   return Number.isFinite(value) ? value : null;
 }
 

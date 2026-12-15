@@ -91,7 +91,7 @@ it("applies a draft the studio accepts and keeps it as the working copy", () => 
   expect(JSON.parse(localStorage.getItem("clip-studio-draft-intro")!).shots).toHaveLength(1);
 });
 
-it("does not report a fault after an accepted draft as a rejected draft", () => {
+it("shows a fault after an accepted draft as a fault, and the controls follow the new draft", () => {
   const faults: unknown[] = [];
   const onError = (event: ErrorEvent) => {
     faults.push(event.error);
@@ -104,12 +104,22 @@ it("does not report a fault after an accepted draft as a rejected draft", () => 
       calls += 1;
       if (calls === 1) throw new Error("canvas lost");
     };
-    applyJson({ ...saved, duration: 6, shots: [{ clip: "Idle", duration: 6 }] });
+    applyJson({ ...saved, duration: 6, shots: [{ clip: "Jazz_Dance", duration: 6 }] });
   } finally {
     window.removeEventListener("error", onError);
   }
   expect(faults).toHaveLength(1);
-  expect(document.getElementById("status")!.dataset.tone).not.toBe("bad");
+  // The status names the fault instead of reading as a clean apply or a rejected draft.
+  const status = document.getElementById("status")!;
+  expect(status.dataset.tone).toBe("bad");
+  expect(status.textContent).toMatch(/applied, but the studio could not redraw it: canvas lost/u);
+  expect(status.textContent).not.toMatch(/unsaved/u);
+  // The shot controls show the new draft's first shot, not the previous draft's.
+  const shown = [...document.querySelectorAll<HTMLInputElement>("#shot-fields select, #shot-fields input")].map(
+    (control) => control.value,
+  );
+  expect(shown).toContain("Jazz_Dance");
+  expect(shown).not.toContain("Idle");
   // The accepted draft stays the working copy rather than being rolled back.
   expect(JSON.parse(localStorage.getItem("clip-studio-draft-intro")!).shots).toHaveLength(1);
 });

@@ -328,6 +328,19 @@ describe("a count the source did not send", () => {
     ]);
   });
 
+  it("does not read a blank string, a boolean or a list as a count", () => {
+    for (const count of [" ", "", [], [3], false, true, {}, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => summarizeDaily([{ dimensions: { date: "2026-09-01" }, count, sum: { visits: 1 } }]), JSON.stringify(count)).toThrow(
+        /count/u,
+      );
+    }
+    const blank = { Traffic: [{ totalSessionCount: 20 }, { totalSessionCount: " ", Source: "localhost:3000", Channel: "Other" }] };
+    expect(() => clarityBreakdowns(blank)).toThrow(/totalSessionCount/u);
+    expect(summarizeDaily([{ dimensions: { date: "2026-09-01" }, count: " 12 ", sum: { visits: 3 } }])).toEqual([
+      { date: "2026-09-01", pageloads: 12, visits: 3 },
+    ]);
+  });
+
   it("reads no performance group as zero samples, but a group without a count as a failed read", () => {
     expect(summarizePerformance(undefined).samples).toBe(0);
     expect(() => summarizePerformance({ quantiles: {} })).toThrow(/count/u);
