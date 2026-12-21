@@ -41,6 +41,7 @@ async function main() {
       walkthrough: { type: "boolean", default: false },
       assignments: { type: "boolean", default: false },
       activity: { type: "boolean", default: false },
+      traffic: { type: "boolean", default: false },
       "map-only": { type: "boolean", default: false },
     },
   });
@@ -135,6 +136,28 @@ async function main() {
       expect(p?.version === 1 && ['fresh', 'stale', 'unavailable'].includes(p.status) && Array.isArray(p.items) && p.items.length <= 100, 'invalid projection');
       expect(p.items.every(i => i && /^[a-f0-9]{64}$/.test(i.id) && !('sessionId' in i) && !('events' in i)), 'raw identifiers or events in projection');
       return `${p.status}; ${p.items.length} qualifying tabs; partial=${Boolean(p.truncated)}; no visits or writes simulated`;
+    });
+    return;
+  }
+
+  if (args.traffic) {
+    await check("private traffic MCP capability", async () => {
+      const { readKeychainPassword } = await import('./portfolio-insights.mjs');
+      const token = process.env.PORTFOLIO_TRAFFIC_READ_TOKEN || (await readKeychainPassword('biv-portfolio-insights', 'traffic-read-token')).trim();
+      requireInput(/^[a-f0-9]{64}$/.test(token), 'traffic-read credential unavailable');
+      const call = (headers) => fetch(new URL('/internal/portfolio-mcp', args.base), {
+        method: 'POST', headers: { 'content-type': 'application/json', ...headers }, signal: AbortSignal.timeout(60000),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_visits', arguments: { days: 30 } } }),
+      });
+      expect((await call({})).status === 401, 'unsigned traffic read was not refused');
+      const response = await call({ authorization: `Bearer ${token}` });
+      requireInput(response.status !== 401, 'traffic-read credential was refused');
+      expect(response.status === 200 && response.headers.get('cache-control') === 'no-store', 'traffic read unavailable or cacheable');
+      const answer = await subjectJson(response);
+      expect(answer?.result?.isError === false, 'traffic read failed');
+      const value = JSON.parse(answer.result.content[0].text);
+      expect(Number.isInteger(value.totalVisits) && Array.isArray(value.visits), 'invalid visit list');
+      return `${value.totalVisits} visits in 30 days; truncated=${value.eventsTruncated}; link names ${value.assignedLinkNames}`;
     });
     return;
   }

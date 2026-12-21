@@ -121,6 +121,32 @@ prove that an AI answer used or cited the portfolio. Citation evidence needs a
 separate, reproducible answer check or citation monitor with its own approval,
 data policy, and operating record. No such monitor is activated by this work.
 
+## Ask an agent about traffic
+
+The production Worker answers two read-only MCP tools at
+`POST /internal/portfolio-mcp`, for the BiV MCP portal:
+
+- `list_visits` (1 to 90 days, default 30): every recorded tab session, newest
+  first, with network city, device, entry source, content opened, active reading
+  time, and evidence, CV or contact clicks. Most visits are anonymous. A named
+  assigned link says which link was used, not who used it.
+- `get_site_traffic` (1 to 10 days, default 7): Cloudflare's site-wide totals,
+  referrers, pages, countries, devices, and crawler and scanner requests.
+  Cloudflare has no opt-out, so this includes Bradley's own devices.
+
+Callers choose a number of days and cannot send a query. The route needs its
+own random 32-byte hex secret, `PORTFOLIO_TRAFFIC_READ_TOKEN`, as a bearer
+token. It is not the activity or assignment token. Without the secret the route
+refuses everyone, so deploying the code opens nothing. The portal holds the
+token and signs callers in through Cloudflare Access; answers can name the
+person a link was assigned to, so never hand the token to a browser or a
+preview. Its Keychain entry is `biv-portfolio-insights / traffic-read-token`.
+Verify with `npm run live -- --traffic`; deleting the Worker secret ends access.
+
+A failed Cloudflare read is an error, never an empty list. If only the link
+names could not be read, visits still answer with
+`"assignedLinkNames": "unavailable"`.
+
 ## Read them from the terminal
 
 ```sh

@@ -118,6 +118,20 @@ test("the built activity route is a separate, fail-closed read capability", asyn
   assert.equal((await fetchBuiltWorker(new Request("https://insights.braininavat.dance/internal/portfolio-activity", { headers }), { ...env, PORTFOLIO_INSIGHTS_HOST: "insights.braininavat.dance" })).status, 403);
 });
 
+test("the built traffic MCP route is a separate, fail-closed read capability", async () => {
+  const url = "https://bradleyberkman.com/internal/portfolio-mcp";
+  const env = { PORTFOLIO_TRAFFIC_READ_TOKEN: "c".repeat(64), PORTFOLIO_ACTIVITY_READ_TOKEN: "a".repeat(64) };
+  const send = (token, environment = env) => fetchBuiltWorker(new Request(url, {
+    method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  }), environment);
+  assert.equal((await send("a".repeat(64))).status, 401);
+  assert.equal((await send("c".repeat(64), {})).status, 401);
+  const response = await send("c".repeat(64));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await response.json()).result.tools.map((tool) => tool.name), ["list_visits", "get_site_traffic"]);
+});
+
 test("the built assignment-health route is a separate, fail-closed read capability", async () => {
   const url = "https://bradleyberkman.com/internal/portfolio-assignment-health";
   const secret = "b".repeat(64);

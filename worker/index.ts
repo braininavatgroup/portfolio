@@ -24,6 +24,7 @@ import {
 export { PortfolioChatBudgetObject } from "./portfolio-chat-budget";
 export { PortfolioFeedbackObject } from "./portfolio-feedback-store";
 import { handlePortfolioActivity } from './portfolio-activity';
+import { handlePortfolioTrafficMcp, type PortfolioTrafficMcpEnv } from './portfolio-traffic-mcp';
 import { handlePortfolioAssignmentHealth } from './portfolio-assignment-health';
 
 type WorkerEnv = Omit<Cloudflare.Env, "ASSETS" | "IMAGES"> &
@@ -31,6 +32,7 @@ type WorkerEnv = Omit<Cloudflare.Env, "ASSETS" | "IMAGES"> &
   Partial<Pick<Cloudflare.Env, "ASSETS" | "IMAGES">> &
   PortfolioFeedbackEnv &
   PortfolioInsightsEnv &
+  PortfolioTrafficMcpEnv &
   DesignGalleryEnv &
   ErrorProbeEnv;
 type ImageOutputFormat = Parameters<ImageTransformer["output"]>[0]["format"];
@@ -88,6 +90,8 @@ const worker = {
     if (walkthrough) return walkthrough;
     const activity = await handlePortfolioActivity(request, env);
     if (activity) return activity;
+    const traffic = await handlePortfolioTrafficMcp(request, env);
+    if (traffic) return traffic;
     const assignmentHealth = await handlePortfolioAssignmentHealth(request, env);
     if (assignmentHealth) return assignmentHealth;
     // The internal reads above and the feedback digest each authenticate with
