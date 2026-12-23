@@ -5,9 +5,10 @@ description: Verify every production portfolio route, record and interaction thr
 
 # Verify portfolio
 
-Install the locked dependencies, then run from the repository root:
+`tools/pre-push`, the fast check, takes a few seconds. Claude Code runs it before it finishes, and biv-ship before a push. For the full proof, install the locked dependencies, then run from the repository root:
 
 ```bash
+set -o pipefail
 mkdir -p .context/verification
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 npm test 2>&1 | tee ".context/verification/portfolio-test-$stamp.txt"

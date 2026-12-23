@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# The fast check, a few seconds: Claude Code runs it before it finishes
+# (.claude/hooks/stop-check.mjs) and biv-ship before every push (BIV-2335).
+# Each command also runs in `npm test`, which stays the full check; lint, the
+# other tests and the build run only there.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+bin=node_modules/.bin
+[[ -x "$bin/tsc" && -x "$bin/vitest" ]] || { echo 'Dependencies are missing: run npm ci' >&2; exit 1; }
+
+node tools/check-silent-defaults.mjs
+# The two slowest run side by side; both report, and either one fails the check.
+"$bin/tsc" --noEmit & types=$!
+failed=0
+"$bin/vitest" run --reporter=dot tests/layers.test.ts tests/component-sheets.test.ts tests/design-tokens.test.ts tests/text-presentation.test.ts || failed=1
+wait "$types" || failed=1
+node --test --test-reporter=dot tests/feature-map.test.mjs || failed=1
+exit "$failed"
