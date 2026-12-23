@@ -69,7 +69,11 @@ function page(context) {
     },
     async waitForTimeout() {},
     async setViewportSize(view) { width = view.width; },
-    async waitForFunction() { position = 110; },
+    async waitForFunction() {
+      // The deployed viewer streams far species unless stream=0; software rendering cannot finish that in time.
+      if (mode.startsWith('walkthrough-') && new URL(currentUrl).searchParams.get('stream') !== '0') throw new TimeoutError('species still streaming');
+      position = 110;
+    },
     mouse: { async click(){}, async move(x,y) { if (down) delta += x-mouse.x; mouse={x,y}; }, async down(){down=true;}, async up(){down=false;} },
     getByRole(role, {name}) {
       if (role !== 'separator') return { async click(){}, async waitFor(){} };
