@@ -24,7 +24,9 @@ export async function renderWalkthrough(directory, check) {
   try {
     await observe("walkthrough renders the real world and opens a plant photo", async page => {
       stage = "world load";
-      await page.goto(directory + "?quality=low&webgl&spawn=1&tex=webp", { waitUntil: "commit", timeout: 60_000 });
+      // stream=0 loads all 42 species before the first frame. Streamed, the far ones arrive about one per
+      // software-rendered frame and outlast the wait below.
+      await page.goto(directory + "?quality=low&webgl&spawn=1&tex=webp&stream=0", { waitUntil: "commit", timeout: 60_000 });
       await page.waitForFunction(() => {
         const yard = window.__yard;
         if (!yard?.pickCenter || !yard.card?.info) return false;
