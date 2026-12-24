@@ -7,7 +7,8 @@
 // that makes the read fail, or `(decided: <issue>)`, where the owner decided
 // the behavior. A comment that names neither passes only while it is in
 // tools/check-silent-defaults.unproven.txt, the suppressions a repository
-// had when it took this rule; lines leave that file and none are added.
+// had when it took this rule. Lines leave that file and none are added: the
+// lint cannot see a line arrive, so review holds that part of the rule.
 // This is a source-pattern lint, not proof that every read fails loudly.
 //
 // braininavatgroup/repo-template owns this file. Another repository runs a
@@ -34,10 +35,20 @@ const SHEBANG = /^#!.*\b(?:ba|da|k|z)?sh\b/;
 const TEST = /(?:^|\/)(?:test|tests|__tests__|fixtures|node_modules|vendor)\/|[._-](?:test|spec)\.[^/]+$/;
 const ALLOW = /allow-default:\s*\S/;
 // The proof a suppression names, after its reason on the same comment line.
+// An issue is checked for its shape only: this lint cannot read the issue,
+// so the reviewer does.
 const PROOF = /\((?:test:\s*(\S+)|decided:\s*([A-Z][A-Z0-9]*-\d+))\)/;
-// What `(test: <path>)` may name: a file a test runner would pick up, not a
-// fixture or the source file itself.
-const TEST_FILE = /(?:^|\/)(?:[Tt]ests?|__tests__)\/[^/]|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test[_-][^/]+$|\.bats$/;
+// What `(test: <path>)` may name: a file a test runner would pick up. Code,
+// by its extension, or with no extension when the checkout shows it starts
+// with `#!`, that is a test by its name or sits under a test directory; never
+// a fixture, snapshot or data file, wherever it sits or whatever it is called,
+// and never the source file itself.
+const TEST_CODE = /\.(?:[cm]?[jt]sx?|py|sh|bash|zsh|ksh|bats|swift|rb|go|rs|php|exs?)$/;
+const NO_EXTENSION = /(?:^|\/)[^/.]+$/;
+const TEST_NAME = /[._-](?:test|spec)\.[^/.]+$|(?:^|\/)test[_-][^/]+$|Tests?\.swift$|\.bats$/;
+const TEST_DIRECTORY = /(?:^|\/)(?:[Tt]ests?|__tests__)\/[^/]/;
+const NOT_A_TEST = /(?:^|\/)(?:fixtures?|__fixtures__|testdata|snapshots?|__snapshots__|mocks?|__mocks__)\//;
+const isTestFile = name => (TEST_CODE.test(name) || NO_EXTENSION.test(name)) && !NOT_A_TEST.test(name) && (TEST_NAME.test(name) || TEST_DIRECTORY.test(name));
 
 export const ADVICE = [
   'Fix the read instead of marking it: let the failure throw with its cause, catch only the one error you expect and rethrow the rest, or return an explicit unknown that the caller must handle. A read that decides money, a message or a deletion refuses when it fails.',
@@ -413,7 +424,9 @@ export function scan(name, text) {
 // says whether the checkout has that test file. One listed line admits one
 // suppression, so the same comment on the same code twice needs two lines:
 // `used` are the lines that admitted one and `stale` those that matched none.
-function judge(hits, listed, isTest) {
+// One spelling per path, so `a//b.mjs` and `a/./b.mjs` are `a/b.mjs`.
+const plain = name => path.posix.normalize(name);
+function judge(hits, listed, isTest, name) {
   const left = new Map();
   for (const entry of listed) left.set(entry, (left.get(entry) ?? 0) + 1);
   const used = [];
@@ -422,7 +435,8 @@ function judge(hits, listed, isTest) {
   for (const hit of hits) {
     let why = null;
     if (!hit.allow) why = 'bare';
-    else if (hit.allow.test) why = TEST_FILE.test(hit.allow.test) && isTest(hit.allow.test) ? null : 'no-test';
+    // A file is not its own proof, however test-like its name.
+    else if (hit.allow.test) why = isTestFile(hit.allow.test) && plain(hit.allow.test) !== plain(name) && isTest(hit.allow.test) ? null : 'no-test';
     else if (!hit.allow.decided) {
       // Two rules hitting one line under one comment are one suppression.
       const unit = `${hit.allow.at}:${hit.line}`;
@@ -448,7 +462,7 @@ const explain = hit => ({
 // suppression passes on the form of its proof alone; inventory() also checks
 // that a named test file exists and admits the listed unproven ones.
 export function findings(name, text, { listed = [], isTest = () => true } = {}) {
-  return judge(scan(name, text), listed, isTest).failed.map(({ line, rule, problem }) => ({ line, rule, problem }));
+  return judge(scan(name, text), listed, isTest, name).failed.map(({ line, rule, problem }) => ({ line, rule, problem }));
 }
 
 // The list of unproven suppressions: one `<file><tab><entry>` per line, where
@@ -522,13 +536,19 @@ export function inventory(root) {
   const entries = fs.statSync(listFile, { throwIfNoEntry: false }) ? parseList(fs.readFileSync(listFile, 'utf8')) : [];
   const byFile = new Map();
   for (const [file, entry] of entries) byFile.set(file, [...(byFile.get(file) ?? []), entry]);
-  const isTest = name => !path.isAbsolute(name) && !name.split('/').includes('..')
-    && Boolean(fs.statSync(path.join(root, name), { throwIfNoEntry: false })?.isFile());
+  // A named test is a file in this checkout. With no extension to show it is
+  // code, it must start with `#!`: a data file named like a test is not proof.
+  const isTest = name => {
+    if (path.isAbsolute(name) || name.split('/').includes('..')) return false;
+    const file = path.join(root, name);
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+    return TEST_CODE.test(name) || fs.readFileSync(file).subarray(0, 2).toString('latin1') === '#!';
+  };
   const found = [];
   const kept = [];
   const stale = [];
   for (const { file, hits } of tree(root)) {
-    const result = judge(hits, byFile.get(file) ?? [], isTest);
+    const result = judge(hits, byFile.get(file) ?? [], isTest, file);
     byFile.delete(file);
     for (const hit of result.failed) found.push({ file, ...hit });
     for (const entry of result.used) kept.push([file, entry]);
@@ -586,6 +606,7 @@ if (isMain(import.meta.url)) {
     result = inventory(root);
     if (prune && result.stale.length) {
       fs.writeFileSync(path.join(root, LIST), formatList(result.kept));
+      // outcome: notice. These lines were just removed, which is what --prune is for; the run goes on to judge the tree.
       console.log(`silent defaults: removed ${result.stale.length} line${result.stale.length === 1 ? '' : 's'} from ${LIST} that no unproven suppression matches any more`);
       result.stale = [];
     }
