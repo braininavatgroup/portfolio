@@ -10,6 +10,7 @@ bin=node_modules/.bin
 [[ -x "$bin/tsc" && -x "$bin/vitest" ]] || { echo 'Dependencies are missing: run npm ci' >&2; exit 1; }
 
 node tools/check-silent-defaults.mjs
+tools/check-python.sh
 # The two slowest run side by side; both report, and either one fails the check.
 "$bin/tsc" --noEmit & types=$!
 failed=0
