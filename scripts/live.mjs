@@ -230,12 +230,20 @@ async function main() {
   await check("GET www / is 200", async () => {
     await get(`${base.replace("://", "://www.")}/`, { readBody: false });
   });
-  function checkProjectPreview(route, body) {
+  // vinext streams metadata for ordinary browsers. Social crawlers need it in the initial head.
+  function checkProjectPreview(route, html) {
     const asset = featureMap.projectPreviews[route];
     if (!asset) return;
-    const head = body.split("</head>")[0];
     for (const key of ["og:image", "twitter:image"]) {
-      expect(head.includes(`"${key}" content="https://bradleyberkman.com${asset}"`), `missing ${key} for ${asset}`);
+      expect(html.includes(`"${key}" content="https://bradleyberkman.com${asset}"`), `missing ${key} for ${asset}`);
+    }
+  }
+  for (const route of Object.keys(featureMap.projectPreviews)) {
+    for (const agent of ["LinkedInBot/1.0", "Twitterbot/1.0"]) {
+      await check(`GET ${route} as ${agent}`, async () => {
+        const { body } = await get(base + route, { headers: { "user-agent": agent } });
+        checkProjectPreview(route, body.split("</head>")[0]);
+      });
     }
   }
   for (const [id, record] of records) {
