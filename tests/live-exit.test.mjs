@@ -121,7 +121,7 @@ const save = () => {
 };
 save();
 globalThis.setTimeout = (fn, ms, ...args) => { counts.sleeps.push(ms); save(); queueMicrotask(() => fn(...args)); return 0; };
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, init) => {
   const u = new URL(url);
   const key = u.hostname + u.pathname;
   const n = counts.requests[key] = (counts.requests[key] || 0) + 1;
@@ -188,15 +188,19 @@ globalThis.fetch = async (url) => {
   const map = JSON.parse(readFileSync(root + '/features/features.json'));
   const asset = u.pathname + u.search;
   const preview = map.projectPreviews[u.pathname];
-  const metadata = preview ? ['og:image', 'twitter:image'].map(key =>
+  const agent = new Headers(init?.headers).get('user-agent');
+  const streamed = !['LinkedInBot/1.0', 'Twitterbot/1.0'].includes(agent)
+    || (u.pathname === '/index/dubs' && mode === 'stream-' + agent);
+  const tags = preview ? ['og:image', 'twitter:image'].map(key =>
     '<meta property="' + key + '" content="https://bradleyberkman.com' + preview + '">').join('') : '';
+  const metadata = streamed ? '</head>' + tags : tags + '</head>';
   if (u.pathname.startsWith('/index/')) return reply(metadata + content.records[u.pathname.split('/').pop()].label.replaceAll('&', '&amp;'));
   if (map.identityAssets.includes(asset) || Object.values(map.projectPreviews).includes(asset)) {
     const stale = mode === 'stale-card' && asset.includes('home.png') || mode === 'stale-project' && asset.includes('dubs.png');
     return reply(stale ? 'old card' : asset, 200, {'content-type': asset.endsWith('.svg') ? 'image/svg+xml' : 'image/png'});
   }
   const version = mode.startsWith('build-') || mode.startsWith('stale-') ? ' deploymentVersion":"' + (mode === 'build-wrong' || mode === 'build-recover' && n < 3 ? '87654321-1234-1234-1234-123456789abc' : '12345678-1234-1234-1234-123456789abc') + '" src="/_next/static/12345678-1234-1234-1234-123456789abc/main.js"' : '';
-  return reply(metadata + '<title>Bradley Berkman ' + map.identityAssets.join(' ') + map.routes.map(route => route.contains).join(' ') + version);
+  return reply('<title>Bradley Berkman ' + map.identityAssets.join(' ') + map.routes.map(route => route.contains).join(' ') + metadata + version);
 };
 `);
   try {
@@ -265,6 +269,16 @@ test("the live check rejects a stale homepage image even with current HTML", () 
   const result = runLive("stale-card", ["--dist", ":fixture-dist"]);
   assert.equal(result.status, 1);
   assert.match(result.stdout, /FAIL GET .sharing.home.*image differs from the tested build/);
+});
+
+test("project previews must appear in each crawler's head even when ordinary responses stream them later", () => {
+  const normal = runLive("browser-pass", []);
+  assert.equal(normal.status, 0, normal.stdout + normal.stderr);
+  for (const agent of ["LinkedInBot/1.0", "Twitterbot/1.0"]) {
+    const result = runLive("stream-" + agent, []);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.ok(result.stdout.includes(`FAIL GET /index/dubs as ${agent}: missing og:image`), result.stdout);
+  }
 });
 
 test("the live check rejects a stale project image even with current metadata", () => {
