@@ -6,7 +6,7 @@ The mapped records are Bradley; INFAMOUS PR; Music Promotions; Systems & AI Cons
 
 The mapped controls cover world and contents selection, resizable reading-room panels, carousel links, toolbar actions, the Guide and retry path, analytics preference, the touring form/views/reset, and the quarterly dashboard’s period, filters, detail, CSV and print actions. The existing live interactions exercise resizing, carousel feedback and toolbar geometry; source markers and component tests cover controls whose use would write, download, print or send chat.
 
-The homepage identity assets cover the adaptive b, PNG fallbacks, Apple touch icon and wordmarque card. The live check verifies metadata, image responses and, with `--dist`, their bytes.
+The homepage identity assets cover the adaptive b, PNG fallbacks, Apple touch icon and wordmarque card. The project previews map each product, solution and interactive demo to its own sharing image. The live check verifies metadata, image responses and, with `--dist`, their bytes.
 
 The mapped standalone routes are Tour Advancing, Quarterly Dashboard, Privacy and robots.txt. The check also verifies the home page, www, sitemap, PDF CV, 404, chat-session configuration and the Access-gated insights surface.
 
