@@ -11,6 +11,11 @@ When adding a public HTML route, add its entry and export `shareMetadata(id)` fr
 its page, then extend the supporting-route rendered test.
 
 `npm run build:sharing` generates 1200 × 630 PNG cards into `public/sharing/`.
+The root URL uses the black stacked `assets/sharing/wordmarque.svg` on white.
+Its image URL uses `v=biv-2494`. The page title and description stay in metadata.
+The same command renders the PNG favicons and white-backed Apple touch icon
+from `public/bradley-b.svg`, which adapts to the browser color scheme.
+
 Both `npm run dev` and `npm run build` generate them automatically. The approved editorial A palette is shared across the sites, and the bundled Neue Haas
 fonts render the identity and headline.
 The generator runs only in Node during development/build; Workers serve static PNGs.
@@ -27,7 +32,7 @@ project URLs in LinkedIn's Post Inspector to refresh cached previews, then retry
 adding the touring, reporting, and Dubs links to Featured. Local metadata checks do
 not prove LinkedIn has fetched the deployed page or refreshed its cache.
 
-The BIV-433 composition uses `scripts/vendor/social-preview.mjs`, vendored unchanged from
+For other pages, the BIV-433 composition uses `scripts/vendor/social-preview.mjs`, vendored unchanged from
 music-promo's `tools/social-preview/render.mjs`. Identity, category, headline, and domain
 share the BiV layout. Descriptions stay in metadata. Titles cannot shrink below 48px.
 The `v=biv-433` image URL distinguishes the new cards from the previous cached images.

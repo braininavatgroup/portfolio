@@ -10,6 +10,10 @@
     { "path": "/privacy", "contains": "<title>", "browser": true },
     { "path": "/robots.txt", "contains": "Sitemap:", "browser": false }
   ],
+  "identityAssets": [
+    "/bradley-b.svg", "/sharing/b-16.png", "/sharing/b-32.png",
+    "/sharing/apple-touch-icon.png", "/sharing/home.png?v=biv-2494"
+  ],
   "controls": [
     { "id": "unlisted-static-walkthrough", "source": "worker/family-walkthrough.ts", "marker": "export async function handleFamilyWalkthrough" },
     { "id": "private-activity-projection", "source": "worker/portfolio-activity.ts", "marker": "export async function handlePortfolioActivity" },

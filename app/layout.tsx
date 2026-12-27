@@ -8,7 +8,14 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   ...shareMetadata("home"),
-  icons: { icon: "/biv-brain-symbol.png" },
+  icons: {
+    icon: [
+      { url: "/sharing/b-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/sharing/b-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/bradley-b.svg", type: "image/svg+xml", sizes: "any" },
+    ],
+    apple: { url: "/sharing/apple-touch-icon.png", sizes: "180x180" },
+  },
 };
 
 export const viewport: Viewport = {

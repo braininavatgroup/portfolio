@@ -208,8 +208,25 @@ async function main() {
     expect(body.includes("<title>Bradley Berkman"), "no Bradley Berkman title");
     if (args["expect-text"]) expect(body.includes(args["expect-text"]), `missing "${args["expect-text"]}"`);
     expect(!body.includes("/honeyhill"), "unlisted walkthrough appeared on the homepage");
+    const head = body.split("</head>")[0];
+    for (const asset of featureMap.identityAssets) {
+      expect(head.includes(asset), `missing homepage metadata for ${asset}`);
+    }
     homeHtml = body;
   });
+  for (const asset of featureMap.identityAssets) {
+    await check(`GET ${asset} serves the portfolio artwork`, async () => {
+      const { response } = await get(base + asset, { readBody: false });
+      const type = asset.endsWith(".svg") ? "image/svg+xml" : "image/png";
+      expect(response.headers.get("content-type")?.startsWith(type), `expected ${type}`);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      expect(bytes.length > 0, "empty image");
+      if (args.dist) {
+        const file = path.join(args.dist, "client", asset.split("?")[0]);
+        expect(bytes.equals(readFileSync(file)), "image differs from the tested build");
+      }
+    });
+  }
   await check("GET www / is 200", async () => {
     await get(`${base.replace("://", "://www.")}/`, { readBody: false });
   });

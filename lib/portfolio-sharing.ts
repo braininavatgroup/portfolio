@@ -31,7 +31,9 @@ export function shareMetadata(id: string): Metadata {
   if (!page) throw new Error(`Unknown share page: ${id}`);
   const title = id === "home" ? page.title : `${page.title} | Bradley Berkman`;
   const url = `${portfolioOrigin}${page.path}`;
-  const image = `${portfolioOrigin}/sharing/${page.id}.png?v=biv-433`;
+  const version = id === "home" ? "biv-2494" : "biv-433";
+  const image = `${portfolioOrigin}/sharing/${page.id}.png?v=${version}`;
+  const alt = id === "home" ? "Bradley Berkman" : `${page.title} — ${page.description}`;
   return {
     metadataBase: new URL(portfolioOrigin),
     title,
@@ -40,8 +42,8 @@ export function shareMetadata(id: string): Metadata {
     openGraph: {
       type: "website", siteName: "Bradley Berkman", locale: "en_US",
       title, description: page.description, url,
-      images: [{ url: image, width: 1200, height: 630, type: "image/png", alt: `${page.title} — ${page.description}` }],
+      images: [{ url: image, width: 1200, height: 630, type: "image/png", alt }],
     },
-    twitter: { card: "summary_large_image", title, description: page.description, images: [{ url: image, alt: `${page.title} — ${page.description}` }] },
+    twitter: { card: "summary_large_image", title, description: page.description, images: [{ url: image, alt }] },
   };
 }

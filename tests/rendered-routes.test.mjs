@@ -37,6 +37,24 @@ async function assertSharingImage(id) {
   assert.equal(png.readUInt32BE(20), 630, `${id} image height`);
 }
 
+test("the homepage advertises Bradley’s icons and wordmarque to crawlers", async () => {
+  const head = (await (await render("/")).text()).split("</head>")[0];
+  assert.match(head, /rel="icon"[^>]+href="\/bradley-b.svg"/);
+  const icon = await readFile(new URL("../dist/client/bradley-b.svg", import.meta.url), "utf8");
+  assert.match(icon, /prefers-color-scheme:\s*dark/);
+  for (const [filename, size] of [["b-16", 16], ["b-32", 32], ["apple-touch-icon", 180]]) {
+    const rel = size === 180 ? "apple-touch-icon" : "icon";
+    assert.ok(head.includes(`rel="${rel}" href="/sharing/${filename}.png"`));
+    const png = await readFile(new URL(`../dist/client/sharing/${filename}.png`, import.meta.url));
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+  }
+  for (const key of ["og:image", "twitter:image"]) {
+    assert.ok(head.includes(`"${key}" content="https://bradleyberkman.com/sharing/home.png?v=biv-2494"`));
+    assert.ok(head.includes(`"${key}:alt" content="Bradley Berkman"`));
+  }
+});
+
 test("all canonical record and theme URLs return their own crawler-readable previews", async () => {
   const content = JSON.parse(await readFile(new URL("../content/portfolio-content.json", import.meta.url), "utf8"));
   for (const [id, record] of Object.entries(content.records)) {
