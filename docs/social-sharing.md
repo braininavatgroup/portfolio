@@ -16,8 +16,14 @@ Its image URL uses `v=biv-2494`. The page title and description stay in metadata
 The same command renders the PNG favicons and white-backed Apple touch icon
 from `public/bradley-b.svg`, which adapts to the browser color scheme.
 
-Both `npm run dev` and `npm run build` generate them automatically. The approved editorial A palette is shared across the sites, and the bundled Neue Haas
-fonts render the identity and headline.
+Products, solutions and interactive demos use `v=biv-2495`. Each image pairs the
+stacked wordmarque, a project title and a short description with an existing
+public visual. When adding one, set its line breaks and crop in
+`scripts/build-sharing-images.ts` and add its URL to `features/features.json`.
+The build rejects missing artwork and text that runs into the visual.
+
+Both `npm run dev` and `npm run build` generate them automatically. The bundled
+Neue Haas fonts render the text.
 The generator runs only in Node during development/build; Workers serve static PNGs.
 Generated images are ignored by Git and copied into `dist/client/sharing` by the build.
 The sharp type-only import addresses the 0.35 package's missing type export; runtime

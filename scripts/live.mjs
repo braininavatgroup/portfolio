@@ -214,7 +214,7 @@ async function main() {
     }
     homeHtml = body;
   });
-  for (const asset of featureMap.identityAssets) {
+  for (const asset of [...featureMap.identityAssets, ...Object.values(featureMap.projectPreviews)]) {
     await check(`GET ${asset} serves the portfolio artwork`, async () => {
       const { response } = await get(base + asset, { readBody: false });
       const type = asset.endsWith(".svg") ? "image/svg+xml" : "image/png";
@@ -230,15 +230,25 @@ async function main() {
   await check("GET www / is 200", async () => {
     await get(`${base.replace("://", "://www.")}/`, { readBody: false });
   });
+  function checkProjectPreview(route, body) {
+    const asset = featureMap.projectPreviews[route];
+    if (!asset) return;
+    const head = body.split("</head>")[0];
+    for (const key of ["og:image", "twitter:image"]) {
+      expect(head.includes(`"${key}" content="https://bradleyberkman.com${asset}"`), `missing ${key} for ${asset}`);
+    }
+  }
   for (const [id, record] of records) {
     await check(`GET /index/${id} is 200 with its label`, async () => {
       const { body } = await get(`${base}/index/${id}`);
+      checkProjectPreview(`/index/${id}`, body);
       expect(body.includes(html(record.label)), `label "${record.label}" not rendered`);
     });
   }
   for (const { path: route, contains: text } of featureMap.routes) {
     await check(`GET ${route} is 200`, async () => {
       const { body } = await get(`${base}${route}`);
+      checkProjectPreview(route, body);
       expect(body.includes(text), `missing ${text}`);
     });
   }

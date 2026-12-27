@@ -26,12 +26,16 @@ export const sharePages: readonly SharePage[] = [
   { id: "demo-quarterly-dashboard", path: "/demos/quarterly-dashboard", title: "Quarterly pitch conversion", description: "An interactive quarterly pitch-conversion dashboard for a real-estate operations workflow.", kind: "Interactive demo" },
 ];
 
+export function isProject(page: SharePage) {
+  return ["Products", "Solutions", "Interactive demo"].includes(page.kind);
+}
+
 export function shareMetadata(id: string): Metadata {
   const page = sharePages.find((item) => item.id === id);
   if (!page) throw new Error(`Unknown share page: ${id}`);
   const title = id === "home" ? page.title : `${page.title} | Bradley Berkman`;
   const url = `${portfolioOrigin}${page.path}`;
-  const version = id === "home" ? "biv-2494" : "biv-433";
+  const version = id === "home" ? "biv-2494" : isProject(page) ? "biv-2495" : "biv-433";
   const image = `${portfolioOrigin}/sharing/${page.id}.png?v=${version}`;
   const alt = id === "home" ? "Bradley Berkman" : `${page.title} — ${page.description}`;
   return {

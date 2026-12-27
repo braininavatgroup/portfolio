@@ -14,6 +14,17 @@
     "/bradley-b.svg", "/sharing/b-16.png", "/sharing/b-32.png",
     "/sharing/apple-touch-icon.png", "/sharing/home.png?v=biv-2494"
   ],
+  "projectPreviews": {
+    "/index/kickoff": "/sharing/kickoff.png?v=biv-2495",
+    "/index/pitching": "/sharing/pitching.png?v=biv-2495",
+    "/index/reporting": "/sharing/reporting.png?v=biv-2495",
+    "/index/touring": "/sharing/touring.png?v=biv-2495",
+    "/index/real-estate": "/sharing/real-estate.png?v=biv-2495",
+    "/index/dubs": "/sharing/dubs.png?v=biv-2495",
+    "/index/writ": "/sharing/writ.png?v=biv-2495",
+    "/demos/touring": "/sharing/demo-touring.png?v=biv-2495",
+    "/demos/quarterly-dashboard": "/sharing/demo-quarterly-dashboard.png?v=biv-2495"
+  },
   "controls": [
     { "id": "unlisted-static-walkthrough", "source": "worker/family-walkthrough.ts", "marker": "export async function handleFamilyWalkthrough" },
     { "id": "private-activity-projection", "source": "worker/portfolio-activity.ts", "marker": "export async function handlePortfolioActivity" },

@@ -30,7 +30,15 @@ function assertCanonical(head, url) {
   assert.equal(new URL(href).href, new URL(url).href, `canonical link must point to ${url}`);
 }
 
-async function assertSharingImage(id) {
+const { projectPreviews } = JSON.parse(await readFile(new URL("../features/features.json", import.meta.url), "utf8"));
+
+async function assertSharingImage(id, head, path) {
+  if (projectPreviews[path]) {
+    const image = `https://bradleyberkman.com${projectPreviews[path]}`;
+    for (const key of ["og:image", "twitter:image"]) {
+      assert.ok(head.includes(`"${key}" content="${image}"`), `${path} must advertise ${image} for ${key}`);
+    }
+  }
   const png = await readFile(new URL(`../dist/client/sharing/${id}.png`, import.meta.url));
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(png.readUInt32BE(16), 1200, `${id} image width`);
@@ -69,7 +77,7 @@ test("all canonical record and theme URLs return their own crawler-readable prev
     assert.ok(head.includes(`/sharing/${id}.png`));
     assert.match(head, /name="twitter:card" content="summary_large_image"/);
     assert.ok(html.includes(record.label.replaceAll("&", "&amp;")), `${id} is server rendered`);
-    await assertSharingImage(id);
+    await assertSharingImage(id, head, `/index/${id}`);
   }
   assert.equal((await render("/index")).status, 404);
   assert.equal((await render("/index/not-a-project")).status, 404);
@@ -84,7 +92,7 @@ test("every supporting HTML page has its own canonical, Open Graph and Twitter p
     assert.match(head, /property="og:description"/);
     assertCanonical(head, `https://bradleyberkman.com${path}`);
     assert.ok(head.includes(`/sharing/${image}.png`));
-    await assertSharingImage(image);
+    await assertSharingImage(image, head, path);
     assert.match(head, /name="twitter:card" content="summary_large_image"/);
   }
 });

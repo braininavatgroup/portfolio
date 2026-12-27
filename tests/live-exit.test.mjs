@@ -15,9 +15,9 @@ function runLive(mode, args = ["--activity"], extra = {}) {
     const dist = path.join(directory, "dist"), id = "12345678-1234-1234-1234-123456789abc";
     mkdirSync(path.join(dist, "client/_next/static", id), {recursive: true});
     writeFileSync(path.join(dist, "client/_next/static", id, "main.js"), "fixture asset");
-    const { identityAssets } = JSON.parse(readFileSync("features/features.json"));
+    const { identityAssets, projectPreviews } = JSON.parse(readFileSync("features/features.json"));
     mkdirSync(path.join(dist, "client/sharing"), { recursive: true });
-    for (const asset of identityAssets) {
+    for (const asset of [...identityAssets, ...Object.values(projectPreviews)]) {
       writeFileSync(path.join(dist, "client", asset.split("?")[0]), asset);
     }
     args = args.map(arg => arg === ":fixture-dist" ? dist : arg);
@@ -185,15 +185,18 @@ globalThis.fetch = async (url) => {
   if (u.pathname === '/api/portfolio-chat/session') return reply(mode === 'chat-null' ? 'null' : '{"required":true}');
   const content = JSON.parse(readFileSync(root + '/content/portfolio-content.json'));
   if (u.pathname === '/sitemap.xml') return reply(Object.keys(content.records).map(id => '/index/' + id + '<').join(''));
-  if (u.pathname.startsWith('/index/')) return reply(content.records[u.pathname.split('/').pop()]?.label.replaceAll('&', '&amp;') || '');
   const map = JSON.parse(readFileSync(root + '/features/features.json'));
   const asset = u.pathname + u.search;
-  if (map.identityAssets.includes(asset)) {
-    const stale = mode === 'stale-card' && asset.includes('home.png');
+  const preview = map.projectPreviews[u.pathname];
+  const metadata = preview ? ['og:image', 'twitter:image'].map(key =>
+    '<meta property="' + key + '" content="https://bradleyberkman.com' + preview + '">').join('') : '';
+  if (u.pathname.startsWith('/index/')) return reply(metadata + content.records[u.pathname.split('/').pop()].label.replaceAll('&', '&amp;'));
+  if (map.identityAssets.includes(asset) || Object.values(map.projectPreviews).includes(asset)) {
+    const stale = mode === 'stale-card' && asset.includes('home.png') || mode === 'stale-project' && asset.includes('dubs.png');
     return reply(stale ? 'old card' : asset, 200, {'content-type': asset.endsWith('.svg') ? 'image/svg+xml' : 'image/png'});
   }
-  const version = mode.startsWith('build-') ? ' deploymentVersion":"' + (mode === 'build-wrong' || mode === 'build-recover' && n < 3 ? '87654321-1234-1234-1234-123456789abc' : '12345678-1234-1234-1234-123456789abc') + '" src="/_next/static/12345678-1234-1234-1234-123456789abc/main.js"' : '';
-  return reply('<title>Bradley Berkman ' + map.identityAssets.join(' ') + map.routes.map(route => route.contains).join(' ') + version);
+  const version = mode.startsWith('build-') || mode.startsWith('stale-') ? ' deploymentVersion":"' + (mode === 'build-wrong' || mode === 'build-recover' && n < 3 ? '87654321-1234-1234-1234-123456789abc' : '12345678-1234-1234-1234-123456789abc') + '" src="/_next/static/12345678-1234-1234-1234-123456789abc/main.js"' : '';
+  return reply(metadata + '<title>Bradley Berkman ' + map.identityAssets.join(' ') + map.routes.map(route => route.contains).join(' ') + version);
 };
 `);
   try {
@@ -262,6 +265,12 @@ test("the live check rejects a stale homepage image even with current HTML", () 
   const result = runLive("stale-card", ["--dist", ":fixture-dist"]);
   assert.equal(result.status, 1);
   assert.match(result.stdout, /FAIL GET .sharing.home.*image differs from the tested build/);
+});
+
+test("the live check rejects a stale project image even with current metadata", () => {
+  const result = runLive("stale-project", ["--dist", ":fixture-dist"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /FAIL GET .sharing.dubs.*image differs from the tested build/);
 });
 
 test("deployed build identity uses two fresh reads and one existing60s settling allowance", () => {
